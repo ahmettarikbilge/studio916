@@ -1,17 +1,14 @@
 "use client"
 import {useState,type FormEvent} from 'react'
-import {Plus,Trash2,Copy,CloudUpload,LogIn,Film} from 'lucide-react'
-import {chunk,departments,urlFor,sizeLimit,type Show,type Data} from './model'
+import {Plus,Trash2,Film,KeyRound,GraduationCap,CloudUpload} from 'lucide-react'
+import {chunk,departments,urlFor,maxVideo,maxPoster,type Show,type Data,type Access} from './model'
+import {api} from './api-client'
+import {Spaces} from './Spaces'
+import {VideoField,usePreview,mb} from './Compress'
 
-export async function api(query='',payload?:unknown){
- const result=await fetch('/api'+query,payload===undefined?{cache:"no-store"}:{method:"POST",headers:{"x-studio":"916","content-type":payload instanceof Blob?'application/octet-stream':'application/json'},body:payload instanceof Blob?payload:JSON.stringify(payload)})
- const value:any=await result.json().catch(()=>null)
- if(!result.ok||!value)throw Error(value?.error||"Bağlantı kurulamadı. Tekrar deneyin.")
- return value
-}
 const labels:Record<string,string>={upload:'Yarım yükleme',review:'İncelemede',revision:'Revizyon istendi',live:'Yayında'}
 async function checkVideo(file:File){
- if(!file.name.toLowerCase().endsWith('.mp4')||file.size>1e8)throw Error('Bölüm başına en fazla 100 MB MP4 yükleyin.')
+ if(!file.name.toLowerCase().endsWith('.mp4')||file.size>maxVideo)throw Error('Bölüm başına en fazla 200 MB MP4 yükleyin.')
  const player=document.createElement('video')
  player.preload='metadata';player.playsInline=true;player.muted=true
  const src=URL.createObjectURL(file)
@@ -26,11 +23,43 @@ async function checkVideo(file:File){
   if(Math.abs(player.videoWidth/player.videoHeight-9/16)>.035||!player.videoHeight)throw Error(file.name+' dikey 9:16 olmalı.')
  }finally{URL.revokeObjectURL(src)}
 }
-export function Panel({data,reload,login,logout}:{data:Data;reload:()=>Promise<void>;login:string;logout:string}){
+export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;reload:()=>Promise<void>;login:string;logout:string}){
  const [form,setForm]=useState(false),[count,setCount]=useState(1),[busy,setBusy]=useState(false),[msg,setMsg]=useState(''),[filter,setFilter]=useState('')
  const [progress,setProgress]=useState(0)
- const {admin,account,code,mine}=data
- if(!account)return <div className="signin"><CloudUpload size={38}/><h2>Proje teslimi</h2><p>Ekibiniz adına giriş yapın. Afişinizi ve dikey bölümlerinizi yüklemek için öğretim elemanınızdan ders kodunu alın.</p><a className="primary" href={login} target="_top"><LogIn size={19}/> ChatGPT ile giriş yap</a><small>Dizileri izlemek için hesap gerekmez.</small></div>
+ const [access,grant]=useState<Access>(),[personal,showMine]=useState<Data>()
+ const [poster,setPoster]=useState<File>(),[videos,attach]=useState<(File|undefined)[]>([]),[compressing,lock]=useState(false)
+ const [members,setMembers]=useState([0]),[serial,advance]=useState(1)
+ const preview=usePreview(poster)
+ const data=personal||initial
+ const {admin,account,mine}=data
+ const free=admin?2:Math.max(0,2-mine.reduce((sum,s)=>sum+s.episodes.length,0))
+ const changeForm=(value:boolean)=>{setForm(value);setPoster(undefined);attach([]);setCount(1);setMembers([0]);setMsg('');setProgress(0)}
+ async function reload(){
+   if(access)showMine(await api('?op=space',{},access))
+   else await refresh()
+ }
+ async function enter(ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault()
+  const fd=new FormData(ev.currentTarget)
+  const key={number:String(fd.get('number')).trim(),code:String(fd.get('personal')).replace(/[\s-]/g,'').toUpperCase()}
+  if(!/^\d{3,24}$/.test(key.number)||!/^[A-F0-9]{20}$/.test(key.code)){setMsg('Numara ve kişisel kodu kontrol edin.');return}
+  setBusy(true);setMsg('')
+  try{showMine(await api('?op=space',{},key));grant(key)}catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
+ }
+ if(!access&&!admin)return <section className="student">
+ <div className="meta"><GraduationCap size={18}/> Dijital İçerik Tasarımı</div>
+ <h2>Öğrenci girişi</h2>
+ <p>Ekibinizin teslim alanını açmak için öğrenci numaranızı ve size verilen kişisel kodu girin.</p>
+ <form onSubmit={enter}>
+ <label>Öğrenci numarası<input name="number" required inputMode="numeric" placeholder="Öğrenci numaranız" maxLength={24} autoComplete="username"/></label>
+ <label>Kişisel teslim kodu<input name="personal" required type="password" autoComplete="current-password" placeholder="20 karakterli kod" maxLength={32}/></label>
+ {msg&&<p role="alert" className="message">{msg}</p>}
+ <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Teslim alanımı aç'}</button>
+ </form>
+ <small>Öğrenciler için ChatGPT hesabı gerekmez. Kodunuzu unuttuysanız öğretim elemanınızdan yenisini isteyin.</small>
+ {initial.account?<><p>{initial.account}</p><a href={logout} target="_top">ChatGPT hesabından çık</a>
+ {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi · ChatGPT</a>}
+ </section>
  async function run(fn:()=>Promise<void>){
   if(busy)return
   setBusy(true);setMsg('')
@@ -40,65 +69,75 @@ export function Panel({data,reload,login,logout}:{data:Data;reload:()=>Promise<v
   ev.preventDefault()
   const fd=new FormData(ev.currentTarget),field=(key:string)=>String(fd.get(key)||'').trim()
   run(async()=>{
-   const files=[fd.get('poster'),...fd.getAll('video')] as File[]
-   if(files[0].size>3000000||files[0].type!=='image/jpeg')throw Error('3 MB veya daha küçük bir JPEG afiş seçin.')
+   const files=[poster,...videos.slice(0,count)] as File[]
+   if(!poster||poster.size>maxPoster||!['image/jpeg','image/png','image/webp'].includes(poster.type))throw Error('En fazla 3 MB JPEG, PNG veya WebP afiş seçin.')
+   if(files.length!==count+1||files.some(f=>!f))throw Error('Her bölüm için bir video seçin.')
    setMsg('Dosyalar kontrol ediliyor…')
    for(const f of files.slice(1))await checkVideo(f)
-   const details={title:field('title'),story:field('story'),dept:field('dept'),genre:field('genre'),term:field('term'),crew:field('crew'),episodes:fd.getAll('episode'),sizes:files.map(f=>f.size)}
-   const {id}=await api('?op=create',{data:details,code:field('code').toUpperCase(),permission:fd.has('permission')})
+   const people=members.map(n=>({first:field('first'+n),last:field('last'+n),role:field('role'+n)}))
+   const details={title:field('title'),story:field('story'),dept:field('dept'),genre:field('genre'),term:field('term'),members:people,episodes:fd.getAll('episode').map((e,i)=>String(e).trim()||((i+1)+'. Bölüm')),sizes:files.map(f=>f.size)}
+   const {id}=await api('?op=create',{data:details,permission:fd.has('permission')},access)
    let sent=0
    try{
     for(let n=0;n<files.length;n++){
      setMsg(n===0?'Afiş yükleniyor…':n+'. bölüm yükleniyor…')
      for(let k=0;k<files[n].size;k+=chunk){
       const part=files[n].slice(k,k+chunk)
-      await api('?op=upload&id='+id+'&file='+n+'&part='+k/chunk,part)
+      await api('?op=upload&id='+id+'&file='+n+'&part='+k/chunk,part,access)
       sent+=part.size;setProgress(Math.round(sent*100/details.sizes.reduce((a,b)=>a+b,0)))
      }
     }
-   }catch(error){await api('?op=discard&id='+id,{}).catch(()=>{});throw error}
-   setMsg('Teslim alındı. Yayın kararı bu panelde görünecek.');setCount(1);setProgress(0);setForm(false);setFilter('')
+   }catch(error){await api('?op=discard&id='+id,{},access).catch(()=>{});throw error}
+   changeForm(false);setMsg('Teslim alındı. Onay verilene kadar yalnızca incelemeye açık.');setFilter('')
   })
  }
  function review(s:Show,status:string,feedback:string){run(async()=>{await api('?op=review&id='+s.id,{status,feedback});setMsg(s.title+' · '+labels[status])})}
  return <section className="panel">
- <div className="row"><div><strong>{admin?'Akademisyen':'Öğrenci'} paneli</strong><small>{account}</small></div><a href={logout} target="_top">Çıkış</a></div>
- {!form&&admin&&<div className="block">
- <label>Ders kodu</label><div className="row"><b>{code||'Teslimler kapalı'}</b>
- {code&&<button aria-label="Kodu kopyala" onClick={async()=>{try{await navigator.clipboard.writeText(code);setMsg('Kod kopyalandı.')}catch{setMsg('Kodu seçip kopyalayın.')}}}><Copy size={18}/></button>}</div>
- <button disabled={busy} className="secondary" onClick={()=>run(async()=>{await api('?op=code',{open:!code})})}>{code?'Teslimleri kapat':'Kod oluştur ve teslimleri aç'}</button>
- <small>{((data.bytes||0)/1e9).toFixed(2)} / {sizeLimit/1e9} GB · Teslim kapasitesi</small>
- </div>}
- <button className="primary wide" disabled={busy} onClick={()=>{setForm(!form);setMsg('');setProgress(0)}}>{form?'Teslimlere dön':<><Plus size={19}/>Yeni dizi yükle</>}</button>
+ <div className="row"><div><strong>{admin?'Akademisyen paneli':'Teslim alanım'}</strong><small>{account}</small></div>
+ {admin?<a href={logout} target="_top">Çıkış</a>:<button disabled={busy||compressing} onClick={()=>{changeForm(false);grant(undefined);showMine(undefined)}}>Çıkış</button>}</div>
+ {!form&&admin&&<Spaces data={data} reload={reload}/>}
+ {!admin&&<div className="quota"><strong>{2-free} / 2 bölüm</strong><span>{data.open?'Teslimler açık':'Teslimler kapalı'}</span></div>}
+ {(admin||form||(data.open&&free>0))&&<button className={form?'secondary wide':'primary wide'} disabled={busy||compressing} onClick={()=>changeForm(!form)}>{form?'Teslimlere dön':<><CloudUpload size={18}/>Yeni film teslimi</>}</button>}
  {form?<form onSubmit={submit}><fieldset disabled={busy}>
- {!admin&&<label>Ders kodu<input name="code" required autoCapitalize="characters" maxLength={20}/></label>}
- <label>Dizi adı<input name="title" required maxLength={80}/></label>
- <label>Akademik bölüm<select name="dept">{departments.map(d=><option key={d}>{d}</option>)}</select></label>
- <label>Dönem<input name="term" required placeholder="2026–2027 Güz" maxLength={45}/></label>
- <label>Tür<input name="genre" required placeholder="Gizem, dram, komedi…" maxLength={30}/></label>
- <label>Sinopsis<textarea name="story" required maxLength={500}/></label>
- <label>Ekip ve görevler<textarea name="crew" required placeholder="Yönetmen, senarist, oyuncular…" maxLength={600}/></label>
- <small>Bu bilgiler yayında görünür. Telefon ve öğrenci numarası yazmayın.</small>
- <label>Dikey afiş · JPEG, en fazla 3 MB<input type="file" name="poster" accept="image/jpeg" required/></label>
- <p>Her bölüm 9:16 oranında, en fazla 100 MB MP4 olmalı. H.264 görüntü ve AAC ses önerilir.</p>
- {Array.from({length:count},(_,k)=><div className="block" key={k}><label>{k+1}. bölüm<input name="episode" required maxLength={80} placeholder="Bölüm adı"/><input type="file" name="video" accept="video/mp4,.mp4" required/></label></div>)}
- <div className="row">{count<10&&<button className="secondary" type="button" onClick={()=>setCount(count+1)}>Bölüm ekle</button>}{count>1&&<button type="button" onClick={()=>setCount(count-1)}>Sonuncuyu sil</button>}</div>
- <label className="check"><input required type="checkbox" name="permission"/>Ekip adına herkese açık yayına izin veriyorum. Görüntü, müzik ve diğer eserler için gerekli izinler alındı.</label>
- <button type="submit" className="primary wide">{busy?'Yükleniyor… '+progress+'%':'İncelemeye gönder'}</button>
+ <h3>Film bilgileri</h3>
+ <label>Film adı<input name="title" required maxLength={80} placeholder="Filminizin adı"/></label>
+ <label>Akademik bölüm<select name="dept" defaultValue="" required><option value="" disabled>Bölüm seçin</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
+ <div className="pair"><label>Dönem<input name="term" required defaultValue="2026–2027 Güz" maxLength={45}/></label>
+ <label>Tür<input name="genre" required placeholder="Dram, gizem…" maxLength={30}/></label></div>
+ <label>Kısa özet<textarea name="story" required maxLength={500} placeholder="Filminizi birkaç cümleyle anlatın."/></label>
+ <h3>Ekip üyeleri</h3>
+ <small>Kendinizi de ekleyin. Ad, soyad ve görevler onaydan sonra künyede görünür. Öğrenci numarası yazmayın.</small>
+ {members.map((n,i)=><div className="block person" key={n}>
+ <div className="row"><b>{i+1}. ekip üyesi</b>{members.length>1&&<button type="button" aria-label={(i+1)+'. kişiyi çıkar'} onClick={()=>setMembers(members.filter(x=>x!==n))}><Trash2 size={17}/></button>}</div>
+ <div className="pair"><label>Ad<input name={'first'+n} required maxLength={55} autoComplete="off"/></label>
+ <label>Soyad<input name={'last'+n} required maxLength={55} autoComplete="off"/></label></div>
+ <label>Görev (isteğe bağlı)<input name={'role'+n} placeholder="Yönetmen, oyuncu…" maxLength={60}/></label></div>)}
+ {members.length<25&&<button className="secondary wide" type="button" onClick={()=>{setMembers([...members,serial]);advance(serial+1)}}><Plus size={18}/>Ekip üyesi ekle</button>}
+ <h3>Afiş ve bölümler</h3>
+ <label>Dikey afiş · JPEG, PNG veya WebP · 3 MB<input type="file" accept="image/jpeg,image/png,image/webp" required onChange={ev=>setPoster(ev.target.files?.[0])}/></label>
+ {preview&&<img src={preview} alt="Afiş önizlemesi" className="mini"/>}
+ <p>9:16 dikey MP4 · En fazla 200 MB / bölüm</p>
+ <small>Önerilen boyut 95 MB veya daha az. Desteklenen tarayıcılarda videoyu göndermeden küçültebilirsiniz. Orijinal dosya değişmez.</small>
+ {Array.from({length:count},(_,i)=><VideoField key={i} index={i} busy={compressing} onBusy={lock} onChange={f=>attach(prev=>{const next=[...prev];next[i]=f;return next})}/>)}
+ {free>1&&<button className="secondary wide" type="button" disabled={compressing} onClick={()=>{setCount(count===1?2:1);attach(v=>v.slice(0,1))}}>{count===1?'İkinci bölümü ekle':'İkinci bölümü çıkar'}</button>}
+ <div className="quota"><span>Toplam yükleme</span><strong>{mb((poster?.size||0)+videos.reduce((n,f)=>n+(f?.size||0),0))}</strong></div>
+ <label className="check"><input required type="checkbox" name="permission"/>Ekip üyelerinin adları, afiş ve videolar için herkese açık yayın izni aldım. Görüntü ve müzik haklarını kontrol ettim.</label>
+ <button type="submit" disabled={compressing||busy||videos.some(f=>f&&f.size>maxVideo)} className="primary wide">{busy?'Yükleniyor… '+progress+'%':'Akademisyen onayına gönder'}</button>
+ {busy&&<progress value={progress} max={100}/>}
  </fieldset></form>:null}
  {msg&&<p role="status" className="message">{msg}</p>}
  {!form&&<><div className="row"><h3>Teslimler</h3><select className="filter" aria-label="Teslim durumu" value={filter} onChange={ev=>setFilter(ev.target.value)}><option value="">Tümü</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></div>
  {!mine.length&&<p>Henüz teslim yok.</p>}
  {mine.filter(s=>!filter||s.status===filter).map(s=><details className="block" key={s.id+s.status}>
  <summary><b>{s.title}</b><small>{labels[s.status]} · {s.episodes.length} bölüm</small></summary>
- <p>{s.dept} · {s.term} · {s.genre}</p><p>{s.story}</p><p>{s.crew}</p>
- {s.status!=='upload'&&<><img className="mini" src={urlFor(s,0)} alt="Afiş"/>{s.episodes.map((name,k)=><details key={k}><summary><Film size={16}/> {k+1}. {name}</summary><video preload="none" controls playsInline src={urlFor(s,k+1)}/></details>)}</>}
+ <p>{s.student&&<>Öğrenci no · {s.student}<br/></>}{s.dept} · {s.term} · {s.genre}</p><p>{s.story}</p><p>{s.crew}</p>
+ {(admin||s.status==='live')&&s.status!=='upload'&&<><img className="mini" src={urlFor(s,0)} alt="Afiş"/>{s.episodes.map((name,k)=><details key={k}><summary><Film size={16}/> {k+1}. {name}</summary><video preload="none" controls playsInline src={urlFor(s,k+1)}/></details>)}</>}
  {s.feedback&&<p>Geri bildirim · {s.feedback}</p>}
  {admin&&s.status!=='upload'&&<form onSubmit={ev=>{ev.preventDefault();const btn=(ev.nativeEvent as SubmitEvent).submitter as HTMLButtonElement;const next=btn.value;if(next!=='live'||confirm('Tüm bölümler herkese açılsın mı?'))review(s,next,String(new FormData(ev.currentTarget).get('note')||''))}}>
  <label>Özel geri bildirim<textarea name="note" maxLength={500} defaultValue={s.feedback}/></label>
  <div className="row"><button disabled={busy} className="primary" value={s.status==='live'?'review':'live'}>{s.status==='live'?'Yayından kaldır':'Yayınla'}</button><button disabled={busy} value="revision">Revizyon iste</button></div></form>}
- {s.status==='revision'&&<p>Düzeltilmiş sürümü yeni teslim olarak yükleyebilirsiniz.</p>}
- {['upload','revision'].includes(s.status)&&<button disabled={busy} onClick={()=>{if(confirm('Bu teslim ve dosyaları kalıcı olarak silinsin mi?'))run(async()=>{await api('?op=discard&id='+s.id,{})})}}><Trash2 size={17}/> Teslimi sil</button>}
+ {s.status==='revision'&&<p>Geri bildirimi kaydedin. Eski teslimi kaldırıp düzeltilmiş halini yeniden yükleyebilirsiniz.</p>}
+ {['upload','revision'].includes(s.status)&&<button disabled={busy} onClick={()=>{if(confirm('Bu teslim ve dosyaları kalıcı olarak silinsin mi?'))run(async()=>{await api('?op=discard&id='+s.id,{},access)})}}><Trash2 size={17}/> Teslimi sil</button>}
  </details>)}</>}
  </section>
 }

@@ -1,7 +1,8 @@
 "use client"
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
 import {Bookmark,Heart,Play,ListVideo,Clapperboard,UserRound,Compass,X,ChevronUp,ChevronDown,ChevronsUp,Info,Share2,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
-import {Panel,api} from './Panel'
+import {Panel} from './Panel'
+import {api} from './api-client'
 import {departments,urlFor,type Show,type Data} from './model'
 import stories from './stories.json'
 const examples:Show[]=stories.map((row,i)=>{

@@ -1,17 +1,25 @@
 # STUDIO 9:16
 
-Mobil dikey dizi sergisi. Ana sayfa üyelik istemez. Üç kurgusal örnek yalnızca yayında öğrenci projesi yokken görünür. Beğeniler, favoriler ve izleme konumu tarayıcıya özeldir. Öğrenci videoları ve teslim kayıtları Sites üzerinden R2 ve D1'da saklanır.
+Sergi açık ve izleyiciler hesap açmadan erişebilir. Yayında öğrenci yapımı yokken üç örnek dizi görünür. Beğeniler, favoriler ve izleme konumu tarayıcıya özeldir. Film kayıtları ve dosyalar Sites üzerinden Cloudflare D1 ve R2 üzerinde saklanır.
 
-## İlk ders
+## Dersi açma
 
-1. Panel üzerinden siteyi oluşturan ChatGPT hesabıyla oturum açın. Sunucudaki TEACHER_EMAIL gizli değişkeni bu hesaba karşılık gelmelidir.
-2. Kod oluştur ve teslimleri aç düğmesini kullanın. Kodu yalnızca sınıf ile paylaşın. Kapatıp yeniden açmak kodu değiştirir.
-3. Her ekipten bir temsilci ChatGPT hesabıyla giriş yapar. Ders kodunu, künyeyi, JPEG afişi ve 1–10 adet MP4 dosyasını yükler. Her bölüm 9:16, en fazla 100 MB olmalıdır. H.264 ve AAC önerilir. Yükleme sırasında sekmeyi açık tutun. Kesilirse yarım teslimi kaldırıp tekrar gönderin.
-4. Paneldeki incelemede filtresini kullanın. Her videoyu ve künye bilgilerini kontrol edin. Tüm ekip izinleri ve müzik hakları doğrulanınca yayınlayın. Revizyon talebinde özel not girilebilir. Düzeltilmiş sürüm yeni teslim olarak yüklenir. Yayından kaldırmak dosyaları silmez.
-5. Teslimler bitince kodu kapatın. Sergiyi farklı bir tarayıcıda giriş yapmadan kontrol edin.
+1. [Teslim panelinde](https://studio916.ahmettarikbilge.chatgpt.site/?panel=1) Akademisyen girişi ile siteyi oluşturan ChatGPT hesabını kullanın. TEACHER_EMAIL gizli değişkeni yetkili hesaba karşılık gelir.
+2. Öğrenci alanlarını yönet bölümünde her ekipten bir temsilcinin öğrenci numarasını ayrı satıra yazın. Bir defada 75 numaraya kadar eklenebilir. Numaraların başındaki sıfırları koruyun.
+3. Kişisel kod oluştur düğmesine basın. Listeyi güvenli bir yere kopyalayın. Kodlar panel kapanınca tekrar görüntülenmez. Yalnızca ilgili kişiye kendi kodunu iletin. Kaybolursa kodu yenileyin. Eski kod geçersiz hale gelir. Mevcut teslimler korunur.
+4. Teslimleri aç düğmesi yeni teslimlere izin verir. Tek bir öğrencinin erişimi ayrıca kapatılabilir.
+5. İncelemede filtresini kullanın. Afişi, künyeyi ve her bölümü kontrol edin. Revizyon notu kişiye özeldir. Yayınla düğmesi tüm bölümleri birlikte sergiye ekler. Yayından kaldırmak dosyaları silmez.
 
-8 GB toplam yükleme sınırı uygulama içinde konmuştur. Hizmet sağlayıcının kotası veya fiyat garantisi değildir. Silinmeyen taslaklar ve bekleyen projeler de hesaba katılır. Sistem videoları dönüştürmez. Orijinal dosyaların ayrıca saklanması önerilir.
+## Öğrenci teslimi
 
-## Test
+Öğrenci numarası ve kişisel teslim koduyla aynı panelden giriş yapılır. Bu işlem okul sisteminden kimlik doğrulaması yapmaz. Kodunuzu başka kişilerle paylaşmayın. Panel kapanırsa tekrar girin. Film adı, akademik bölüm, dönem, tür, özet ve ekipteki herkesin adı ve soyadı gereklidir. Görev ve bölüm başlığı isteğe bağlıdır. Görüntü ve müzik izinlerini kontrol edin. Künye herkese açık olacağı için iletişim bilgisi veya öğrenci numarası yazmayın.
 
-Bağımlılık kurulumu, derleme ve yerel D1 hazırlığı README.md dosyasında açıklanır. Yalnızca boş yerel test veritabanıyla npm run start -- --port 8787 --var TEACHER_EMAIL:test@studio.invalid çalıştırıp ikinci terminalden node tests/acceptance.mjs çağırın. Bu betik yerel ders kodunu değiştirir, örnek kayıt ekleyip yetkileri, yayın akışını, parçalı yüklemeyi ve HTTP Range yanıtlarını sınar, ardından test teslimini siler. Sites kimlik başlıklarını yalnızca yerel testte taklit eder.
+Dikey JPEG, PNG veya WebP afiş 3 MB'a kadar, dikey 9:16 MP4 videolar bölüm başına 200 MB'a kadar kabul edilir. Aynı diziye ait iki bölümü tek teslimde ekleyin. Öğrenci alanı başına tüm teslimler toplamında en fazla iki bölüm bulunabilir. Yarım kalan veya revizyon istenen sürümü kaldırmak o sürümün dosyalarını kalıcı siler. Önce özel notları ve asılları saklayın.
+
+Boyutu küçült aracı desteklenen tarayıcılarda gönderimden önce çalışır. Sıkıştırılmış sürüm en fazla 720 piksel genişliğinde H.264 görüntü ve varsa ana ses kanalını AAC olarak içerir. İki sürümü önizleyin. Yalnızca seçili sürüm gönderilir. Sıkıştırma desteklenmiyorsa 720 × 1280, H.264 ve AAC ile dışa aktarın. Yükleme sırasında sekmeyi açık tutun.
+
+8 GB toplam sınır uygulamaya aittir. Sağlayıcının kotası ya da fiyat garantisi değildir. 40 ekip ve 80 bölüm için 95 MB hedefi toplam 7,6 GB video, 40 afiş en fazla 120 MB tutar. Daha büyük dosyalar ortak alanı daha erken doldurabilir. Bekleyen ve tamamlanmamış teslimler de hesaba katılır.
+
+## Geliştirme testi
+
+Kurulum ve yerel D1 hazırlığı için README.md dosyasına bakın. Sadece yerel test veritabanıyla npm run start -- --port 8787 --var TEACHER_EMAIL:test@studio.invalid çalıştırın. İkinci terminalde node tests/acceptance.mjs komutu örnek alanlar oluşturur, izinleri, kod yenilemeyi, iki bölüm sınırını, yayın akışını ve kısmi video yanıtlarını denetler. Yerel ders ayarını değiştirir. Canlı ortamda çalıştırmayın.

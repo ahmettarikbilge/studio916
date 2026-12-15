@@ -5,3 +5,10 @@ export const projects = sqliteTable("projects", {
   created: integer().notNull(), bytes: integer().notNull()
 }, t=>[index("published").on(t.status), index("student").on(t.owner)]);
 export const settings = sqliteTable("settings",{ name:text().primaryKey(), value:text().notNull() });
+
+export const submissions = sqliteTable("student_spaces", {
+  number: text().primaryKey(),
+  owner: text().notNull().unique(),
+  digest: text().notNull(),
+  enabled: integer().notNull().default(1),
+});

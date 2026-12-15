@@ -131,3 +131,29 @@ select.filter{width:auto;font-size:14px}
  .gradient{background:linear-gradient(transparent 60%,#080a10b0)}
  .drawer{max-height:100%}
 }
+.student .meta,.quota,.version{display:flex;align-items:center;gap:9px}
+.student .meta{margin:4px 0 12px}
+.student small{margin:16px 0}
+.student .teacher{width:100%;padding-top:15px;border-top:1px solid var(--line);border-radius:0}
+.student .message,.quota strong,.spaces .row button,.person b,.clip .message{color:var(--gold)}
+.quota{justify-content:space-between;font-size:14px;margin:18px 0 4px}
+.panel h3{margin-top:22px}
+.panel progress{width:100%;accent-color:var(--gold);height:9px;display:block;margin:12px 0}
+.panel .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.panel .pair label{min-width:0;margin:7px 0}
+.panel .person b{font-size:14px}
+.panel .person button{min-width:44px}
+.panel .clip video{display:block;width:auto;max-width:100%;margin:12px auto;max-height:28vh}
+.version{margin-top:10px;gap:4px;background:#07090e;padding:3px;border-radius:12px}
+.version button{flex:1;font-size:13px}
+.version button[aria-pressed=true]{background:#35404d;color:var(--gold)}
+.keys button{display:flex;width:100%;justify-content:space-between;text-align:left}
+.keys code{font:14px monospace;color:var(--gold);user-select:all}
+.panel .space{border-top:1px solid var(--line);padding-top:9px;font-size:14px}
+.spaces details{margin-top:10px}
+.spaces p{font-size:14px}
+.spaces summary{font-weight:600}
+.panel .clip label,.panel .person label{display:block}
+.panel input[type=file]{font-size:14px!important}
+.panel input[type=checkbox]{flex-shrink:0}
+.panel .block .row{flex-wrap:wrap}
