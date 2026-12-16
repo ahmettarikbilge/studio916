@@ -1,5 +1,5 @@
-import {chatGPTSignInPath,chatGPTSignOutPath} from './chatgpt-auth'
+import {adminSignInPath,adminSignOutPath} from './admin-auth'
 import Studio from './Studio'
 export default function Page(){
- return <Studio login={chatGPTSignInPath('/?panel=1')} logout={chatGPTSignOutPath('/')}/>
+ return <Studio login={adminSignInPath('/?panel=1')} logout={adminSignOutPath('/')}/>
 }

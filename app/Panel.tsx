@@ -1,5 +1,5 @@
 "use client"
-import {useState,type FormEvent} from 'react'
+import {useEffect,useState,type FormEvent} from 'react'
 import {Plus,Trash2,Film,KeyRound,GraduationCap,CloudUpload} from 'lucide-react'
 import {chunk,departments,urlFor,maxVideo,maxPoster,type Show,type Data,type Access} from './model'
 import {api} from './api-client'
@@ -7,6 +7,12 @@ import {Spaces} from './Spaces'
 import {VideoField,usePreview,mb} from './Compress'
 
 const labels:Record<string,string>={upload:'Yarım yükleme',review:'İncelemede',revision:'Revizyon istendi',live:'Yayında'}
+const authErrors:Record<string,string>={
+ config:'Akademisyen girişi henüz yapılandırılmadı. Ortam değişkenlerini kontrol edin.',
+ unauthorized:'Bu Google hesabı akademisyen girişi için yetkili değil.',
+ canceled:'Google girişi iptal edildi.',
+ failed:'Google girişi doğrulanamadı. Tekrar deneyin.'
+}
 async function checkVideo(file:File){
  if(!file.name.toLowerCase().endsWith('.mp4')||file.size>maxVideo)throw Error('Bölüm başına en fazla 200 MB MP4 yükleyin.')
  const player=document.createElement('video')
@@ -30,6 +36,14 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  const [poster,setPoster]=useState<File>(),[videos,attach]=useState<(File|undefined)[]>([]),[compressing,lock]=useState(false)
  const [members,setMembers]=useState([0]),[serial,advance]=useState(1)
  const preview=usePreview(poster)
+ useEffect(()=>{
+  const err=new URLSearchParams(location.search).get('auth_error')
+  if(err){
+   setMsg(authErrors[err]||authErrors.failed)
+   const u=new URL(location.href);u.searchParams.delete('auth_error')
+   history.replaceState(null,'',u.pathname+u.search+u.hash)
+  }
+ },[])
  const data=personal||initial
  const {admin,account,mine}=data
  const free=admin?2:Math.max(0,2-mine.reduce((sum,s)=>sum+s.episodes.length,0))
@@ -56,9 +70,9 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  {msg&&<p role="alert" className="message">{msg}</p>}
  <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Teslim alanımı aç'}</button>
  </form>
- <small>Öğrenciler için ChatGPT hesabı gerekmez. Kodunuzu unuttuysanız öğretim elemanınızdan yenisini isteyin.</small>
- {initial.account?<><p>{initial.account}</p><a href={logout} target="_top">ChatGPT hesabından çık</a>
- {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi · ChatGPT</a>}
+ <small>Öğrenciler için hesap açmak gerekmez. Kodunuzu unuttuysanız öğretim elemanınızdan yenisini isteyin.</small>
+ {initial.account?<><p>{initial.account}</p><a href={logout} target="_top">Hesaptan çık</a>
+ {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi · Google</a>}
  </section>
  async function run(fn:()=>Promise<void>){
   if(busy)return

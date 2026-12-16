@@ -1,8 +1,16 @@
 import fs from 'node:fs'
+import crypto from 'node:crypto'
 import assert from 'node:assert/strict'
 const url='http://127.0.0.1:8787/api'
+const sessionSecret=process.env.SESSION_SECRET||'local-acceptance-secret'
+const teacherEmail=process.env.TEACHER_EMAIL||'test@studio.invalid'
+const makeAdminCookie=()=>{
+ const data=Buffer.from(JSON.stringify({sub:'test-admin',email:teacherEmail,displayName:'Test Akademisyen',exp:Date.now()+3600_000})).toString('base64url')
+ const sig=crypto.createHmac('sha256',sessionSecret).update(data).digest('base64url')
+ return 'studio916_admin='+data+'.'+sig
+}
 const send=async(who,query='',body,extra={})=>{
- const auth=who==='admin'?{'oai-authenticated-user-id':'test','oai-authenticated-user-email':'test@studio.invalid'}:who?{'x-studio-space':who}:{}
+ const auth=who==='admin'?{cookie:makeAdminCookie()}:who?{'x-studio-space':who}:{}
  return fetch(url+query,{method:body?'POST':'GET',headers:{...auth,'x-studio':'916',...extra},body:body instanceof Buffer?body:JSON.stringify(body)})
 }
 const call=async(...p)=>{let r=await send(...p),v=await r.text();assert.equal(r.status,200,v.slice(0,100));return JSON.parse(v)}

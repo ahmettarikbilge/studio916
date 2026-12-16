@@ -1,5 +1,5 @@
 import {env} from "cloudflare:workers"
-import {getChatGPTUser} from "../chatgpt-auth"
+import {getAdminUser} from "../admin-auth"
 import {departments,chunk,sizeLimit,maxVideo,maxPoster,type Details} from "../model"
 import {z} from "zod"
 export const dynamic="force-dynamic"
@@ -68,11 +68,11 @@ async function media(key:string,request:Request,bytes:number,posterType:string){
  return new Response(item.body,{status:range?206:200,headers})
 }
 async function handle(req:Request){
- const user=await getChatGPTUser()
+ const user=await getAdminUser(req)
  const p=new URL(req.url).searchParams,id=p.get('id')||'', op=p.get('op'), get=req.method==='GET'
  const access=req.headers.get('x-studio-space')
- const uid=access?await studentAccess(access):user?.userId||''
- const admin=!!uid&&!access&&!!env.TEACHER_EMAIL&&user?.email.toLowerCase()===env.TEACHER_EMAIL.toLowerCase()
+ const uid=access?await studentAccess(access):user?'admin:'+user.sub:''
+ const admin=!!user&&!access
  if(!get){
    if(!uid||req.headers.get('x-studio')!=='916'||req.headers.get('sec-fetch-site')==='cross-site')denied()
    if(Number(req.headers.get('content-length'))>(op==='upload'?chunk:24000))fail('Dosya boyutu sınırı aşıldı.')
