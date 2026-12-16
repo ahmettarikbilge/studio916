@@ -2,6 +2,7 @@
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
 import {Bookmark,Heart,Play,ListVideo,Clapperboard,UserRound,Compass,X,ChevronUp,ChevronDown,ChevronsUp,Info,Share2,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
+import {InstallApp,usePwaInit} from './InstallApp'
 import {api} from './api-client'
 import {departments,urlFor,type Show,type Data} from './model'
 import stories from './stories.json'
@@ -16,6 +17,7 @@ function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,
 const time=(t:number)=> Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 function Brand(){return <span className="brand">STUDIO <b>9:16</b></span>}
 export default function Studio({login,logout}:{login:string;logout:string}){
+ usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [saved,save]=useState<string[]>([]),[likes,like]=useState<string[]>([]),[tip,notify]=useState(''),[error,setError]=useState(false)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
@@ -151,12 +153,12 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
- {sheet==='Panel'&&<Panel data={data} reload={reload} login={login} logout={logout}/>}
+ {sheet==='Panel'&&<><InstallApp/><Panel data={data} reload={reload} login={login} logout={logout}/></>}
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
  {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p><button className="primary wide" onClick={()=>open('Bölümler')}>Bölümleri gör</button></>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
  {['Diziler','Favoriler'].includes(sheet)&&<>
- {sheet==='Diziler'&&<><input type="search" placeholder="Dizi, tür, dönem veya ekip ara" aria-label="Ara" value={query} onChange={ev=>search(ev.target.value)}/><select aria-label="Akademik bölüm" value={dept} onChange={ev=>filter(ev.target.value)}><option value="">Tüm akademik bölümler</option>{departments.map(d=><option key={d}>{d}</option>)}</select></>}
+ {sheet==='Diziler'&&<><InstallApp/><input type="search" placeholder="Dizi, tür, dönem veya ekip ara" aria-label="Ara" value={query} onChange={ev=>search(ev.target.value)}/><select aria-label="Akademik bölüm" value={dept} onChange={ev=>filter(ev.target.value)}><option value="">Tüm akademik bölümler</option>{departments.map(d=><option key={d}>{d}</option>)}</select></>}
  {!visible.length&&<p>{sheet==='Favoriler'?'Yer imi simgesine dokunarak bu cihazda favori dizilerini saklayabilirsin.':'Eşleşen dizi bulunamadı.'}</p>}
  <div className="grid">{visible.map(a=><button key={a.id} onClick={()=>go(feed.indexOf(a))}><img src={urlFor(a,0)} alt=""/><b>{a.title}</b><small>{a.genre} · {a.episodes.length} bölüm</small></button>)}</div>
  </>}
