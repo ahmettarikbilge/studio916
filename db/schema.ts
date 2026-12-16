@@ -10,5 +10,6 @@ export const submissions = sqliteTable("student_spaces", {
   number: text().primaryKey(),
   owner: text().notNull().unique(),
   digest: text().notNull(),
+  name: text().notNull().default(""),
   enabled: integer().notNull().default(1),
 });

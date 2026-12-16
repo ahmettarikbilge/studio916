@@ -1,6 +1,6 @@
 import {env} from "cloudflare:workers"
 import {getAdminUser} from "../admin-auth"
-import {departments,chunk,sizeLimit,maxVideo,maxPoster,type Details} from "../model"
+import {departments,deptForNumber,chunk,sizeLimit,maxVideo,maxPoster,type Details} from "../model"
 import {z} from "zod"
 export const dynamic="force-dynamic"
 type Upload={index:number; upload?:string; parts:R2UploadedPart[]}
@@ -13,32 +13,38 @@ const schema=z.object({
  episodes:z.array(text(80)).min(1).max(2),
  sizes:z.array(z.number().int().min(12).max(maxVideo)).min(2).max(3)
 }).refine(d=>d.sizes.length===d.episodes.length+1&&d.sizes[0]<=maxPoster)
-const numberPattern=/^[0-9]{3,24}$/
+const numberPattern=/^[A-Z0-9]{3,24}$/
 const encode=(b:ArrayBuffer)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')
 async function digest(number:string,code:string){
  return encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(number+':'+code)))
 }
 async function studentAccess(access:string) {
- const [number,code]=access.split(':')
- if(!numberPattern.test(number)||!/^[0-9A-F]{20}$/.test(code||''))fail('Öğrenci numarası veya kişisel kod geçersiz.',403)
- const owner=await db().prepare('SELECT owner FROM student_spaces WHERE number=? AND digest=? AND enabled=1')
-   .bind(number,await digest(number,code)).first<string>('owner')
- if(!owner)fail('Numara veya kod hatalı ya da alan kapalı.',403)
- return owner
+ const [rawNumber,rawCode]=access.split(':')
+ const number=(rawNumber||'').trim().toUpperCase(), code=(rawCode||'').trim().toUpperCase()
+ if(!numberPattern.test(number)||!/^[0-9A-F]{20}$/.test(code))fail('Öğrenci numarası veya kişisel kod geçersiz.',403)
+ const row=await db().prepare('SELECT owner,name FROM student_spaces WHERE number=? AND digest=? AND enabled=1')
+   .bind(number,await digest(number,code)).first<{owner:string;name:string}>()
+ if(!row)fail('Numara veya kod hatalı ya da alan kapalı.',403)
+ return {owner:row.owner,number,name:row.name||''}
 }
 async function manage(req:Request){
- const input=z.object({action:z.enum(['add','reset','disable','enable']),numbers:z.array(z.string().regex(numberPattern)).min(1).max(75)}).safeParse(await req.json())
- if(!input.success)fail('Tek seferde en fazla 75 öğrenci numarası girin. Yalnızca 3–24 rakam kullanın.')
+ const entry=z.union([
+   z.string().transform(s=>({number:s.trim().toUpperCase(),name:''})),
+   z.object({number:z.string().transform(s=>s.trim().toUpperCase()),name:z.string().trim().max(80).optional().default('')})
+ ]).refine(e=>numberPattern.test(e.number))
+ const input=z.object({action:z.enum(['add','reset','disable','enable']),numbers:z.array(entry).min(1).max(75)}).safeParse(await req.json())
+ if(!input.success)fail('Tek seferde en fazla 75 öğrenci girin. Numaralar 3–24 harf veya rakam olmalı.')
  const {action,numbers}=input.data
  if(action!=='add'&&numbers.length!==1)fail('Bir öğrenci seçin.')
  if(action==='disable'||action==='enable'){
-   await db().prepare("UPDATE student_spaces SET enabled=? WHERE number=?").bind(action==='enable'?1:0,numbers[0]).run()
+   await db().prepare("UPDATE student_spaces SET enabled=? WHERE number=?").bind(action==='enable'?1:0,numbers[0].number).run()
    return json({keys:[]})
  }
- const keys=Array.from(new Set(numbers),number=>({number,code:encode(crypto.getRandomValues(new Uint8Array(10)).buffer).toUpperCase()}))
- const stmts=await Promise.all(keys.map(async({number,code})=>{
+ const unique=Array.from(new Map(numbers.map(e=>[e.number,e])).values())
+ const keys=unique.map(({number,name})=>({number,name,code:encode(crypto.getRandomValues(new Uint8Array(10)).buffer).toUpperCase()}))
+ const stmts=await Promise.all(keys.map(async({number,name,code})=>{
    const hash=await digest(number,code)
-   return action==='add'? db().prepare("INSERT OR IGNORE INTO student_spaces(number,owner,digest) VALUES(?,?,?)").bind(number,'space-'+crypto.randomUUID(),hash):
+   return action==='add'? db().prepare("INSERT OR IGNORE INTO student_spaces(number,owner,digest,name) VALUES(?,?,?,?)").bind(number,'space-'+crypto.randomUUID(),hash,name):
      db().prepare("UPDATE student_spaces SET digest=? WHERE number=?").bind(hash,number)
  }))
  const results=await db().batch(stmts)
@@ -71,7 +77,8 @@ async function handle(req:Request){
  const user=await getAdminUser(req)
  const p=new URL(req.url).searchParams,id=p.get('id')||'', op=p.get('op'), get=req.method==='GET'
  const access=req.headers.get('x-studio-space')
- const uid=access?await studentAccess(access):user?'admin:'+user.sub:''
+ const student=access?await studentAccess(access):null
+ const uid=student?student.owner:user?'admin:'+user.sub:''
  const admin=!!user&&!access
  if(!get){
    if(!uid||req.headers.get('x-studio')!=='916'||req.headers.get('sec-fetch-site')==='cross-site')denied()
@@ -79,9 +86,10 @@ async function handle(req:Request){
  }
  if((get&&!id)||(!get&&op==='space'&&access)){
    const items=access?[]:(await db().prepare("SELECT * FROM projects WHERE status='live' ORDER BY created DESC").all<Row>()).results.map(r=>safe(r))
-   const spaces=admin?(await db().prepare("SELECT number,owner,enabled FROM student_spaces ORDER BY number").all<{number:string;owner:string;enabled:number}>()).results:[]
-   const mine=uid?(await (admin?db().prepare("SELECT * FROM projects ORDER BY created DESC"):db().prepare("SELECT * FROM projects WHERE owner=? ORDER BY created DESC").bind(uid)).all<Row>()).results.map(r=>({...safe(r,true),...(admin?{student:spaces.find(s=>s.owner===r.owner)?.number}:{})})):[]
-   return json({account:access?access.split(':')[0]:user?.displayName||'',admin,items,mine,open:(await setting())==='yes',...(admin?{spaces:spaces.map(({number,enabled})=>({number,enabled})),bytes:await db().prepare("SELECT coalesce(sum(bytes),0) AS total FROM projects").first("total")}:{})})
+   const spaces=admin?(await db().prepare("SELECT number,name,owner,enabled FROM student_spaces ORDER BY number").all<{number:string;name:string;owner:string;enabled:number}>()).results:[]
+   const mine=uid?(await (admin?db().prepare("SELECT * FROM projects ORDER BY created DESC"):db().prepare("SELECT * FROM projects WHERE owner=? ORDER BY created DESC").bind(uid)).all<Row>()).results.map(r=>{const sp=admin?spaces.find(s=>s.owner===r.owner):undefined;return {...safe(r,true),...(sp?{student:sp.name?sp.number+' · '+sp.name:sp.number}:{})}}):[]
+   const studentLabel=student?(student.name?student.name+' · '+student.number:student.number):''
+   return json({account:student?studentLabel:user?.displayName||'',admin,items,mine,open:(await setting())==='yes',...(student?{defaultDept:deptForNumber(student.number)}:{}),...(admin?{spaces:spaces.map(({number,name,enabled})=>({number,name,enabled})),bytes:await db().prepare("SELECT coalesce(sum(bytes),0) AS total FROM projects").first("total")}:{})})
  }
  if(op==='spaces'&&!get){
    if(!admin)denied()

@@ -55,8 +55,8 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  async function enter(ev:FormEvent<HTMLFormElement>){
   ev.preventDefault()
   const fd=new FormData(ev.currentTarget)
-  const key={number:String(fd.get('number')).trim(),code:String(fd.get('personal')).replace(/[\s-]/g,'').toUpperCase()}
-  if(!/^\d{3,24}$/.test(key.number)||!/^[A-F0-9]{20}$/.test(key.code)){setMsg('Numara ve kişisel kodu kontrol edin.');return}
+  const key={number:String(fd.get('number')).trim().toUpperCase(),code:String(fd.get('personal')).replace(/[\s-]/g,'').toUpperCase()}
+  if(!/^[A-Z0-9]{3,24}$/.test(key.number)||!/^[A-F0-9]{20}$/.test(key.code)){setMsg('Numara ve kişisel kodu kontrol edin.');return}
   setBusy(true);setMsg('')
   try{showMine(await api('?op=space',{},key));grant(key)}catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
  }
@@ -65,7 +65,7 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  <h2>Öğrenci girişi</h2>
  <p>Ekibinizin teslim alanını açmak için öğrenci numaranızı ve size verilen kişisel kodu girin.</p>
  <form onSubmit={enter}>
- <label>Öğrenci numarası<input name="number" required inputMode="numeric" placeholder="Öğrenci numaranız" maxLength={24} autoComplete="username"/></label>
+ <label>Öğrenci numarası<input name="number" required placeholder="Örn. 23LHIR039" maxLength={24} autoCapitalize="characters" autoComplete="username"/></label>
  <label>Kişisel teslim kodu<input name="personal" required type="password" autoComplete="current-password" placeholder="20 karakterli kod" maxLength={32}/></label>
  {msg&&<p role="alert" className="message">{msg}</p>}
  <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Teslim alanımı aç'}</button>
@@ -115,7 +115,7 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  {form?<form onSubmit={submit}><fieldset disabled={busy}>
  <h3>Film bilgileri</h3>
  <label>Film adı<input name="title" required maxLength={80} placeholder="Filminizin adı"/></label>
- <label>Akademik bölüm<select name="dept" defaultValue="" required><option value="" disabled>Bölüm seçin</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
+ <label>Akademik bölüm<select name="dept" defaultValue={data.defaultDept||""} required><option value="" disabled>Bölüm seçin</option>{departments.map(d=><option key={d}>{d}</option>)}</select></label>
  <div className="pair"><label>Dönem<input name="term" required defaultValue="2026–2027 Güz" maxLength={45}/></label>
  <label>Tür<input name="genre" required placeholder="Dram, gizem…" maxLength={30}/></label></div>
  <label>Kısa özet<textarea name="story" required maxLength={500} placeholder="Filminizi birkaç cümleyle anlatın."/></label>
