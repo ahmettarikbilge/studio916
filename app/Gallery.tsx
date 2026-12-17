@@ -288,23 +288,13 @@ function drawFlagpole(
     ctx.fillStyle = "#ffffff"
     drawStar(ctx, cx + 9.4, cy, 3.5, 1.45)
   } else {
-    // Official İstanbul Ticaret Üniversitesi logo rendered cleanly onto the waving white flag
+    // Official İstanbul Ticaret Üniversitesi emblem mark ONLY (no text) centered cleanly on white flag
     const wy = waveY(0.5)
     if (ticaretLogo && ticaretLogo.complete && ticaretLogo.naturalWidth > 0) {
-      const padX = 5
-      const padY = 4
-      ctx.drawImage(ticaretLogo, fx + padX, fy + padY + wy * 0.6, fw - padX * 2, fh - padY * 2)
+      const mh = fh - 8
+      const mw = mh * (ticaretLogo.naturalWidth / ticaretLogo.naturalHeight)
+      ctx.drawImage(ticaretLogo, fx + (fw - mw) / 2, fy + 4 + wy * 0.65, mw, mh)
     }
-    // Thin official navy accent border along top & bottom
-    ctx.strokeStyle = "#071625"
-    ctx.lineWidth = 1.2
-    ctx.beginPath()
-    ctx.moveTo(fx + 1, fy + 2)
-    for (let i = 1; i <= slices; i++) {
-      const u = i / slices
-      ctx.lineTo(fx + i * sw - 1, fy + 2 + waveY(u))
-    }
-    ctx.stroke()
   }
 
   // Flag border outline
@@ -520,7 +510,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     }
     if (!ticaretLogoRef.current) {
       const logo = new Image()
-      logo.src = "/ticaret-logo.png"
+      logo.src = "/ticaret-mark.png"
       ticaretLogoRef.current = logo
     }
     for (const show of shows) {
