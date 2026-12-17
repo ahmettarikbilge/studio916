@@ -6,6 +6,7 @@ export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
 export const SPAWN = { col: 16.5, row: 17.2 }
+export const MAILBOX = { col: 26, row: 17, viewCol: 26, viewRow: 18 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
@@ -83,7 +84,7 @@ export const WINGS: Record<WingId, WingTheme> = {
   },
 }
 
-export type TileKind = "floor" | "wall" | "flag-tr" | "flag-itu" | "campus-model" | "campus-pad"
+export type TileKind = "floor" | "wall" | "flag-tr" | "flag-itu" | "campus-model" | "campus-pad" | "mailbox"
 
 export type PanelSlot = {
   index: number
@@ -100,7 +101,7 @@ export type MuseumMap = {
   grid: TileKind[][]
   wingGrid: WingId[][]
   slots: PanelSlot[]
-  decor: { col: number; row: number; kind: "flag-tr" | "flag-itu" | "campus-model" }[]
+  decor: { col: number; row: number; kind: "flag-tr" | "flag-itu" | "campus-model" | "mailbox" }[]
 }
 
 function wingAt(col: number, row: number): WingId {
@@ -161,6 +162,7 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     { col: 12, row: 14, kind: "flag-itu" },
     { col: 13, row: 14, kind: "flag-tr" },
     { col: 18, row: 15, kind: "campus-model" },
+    { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
   for (let r = 14; r <= 15; r++) {

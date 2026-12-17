@@ -13,3 +13,10 @@ export const submissions = sqliteTable("student_spaces", {
   name: text().notNull().default(""),
   enabled: integer().notNull().default(1),
 });
+
+export const guestbook = sqliteTable("guestbook_notes", {
+  id: text().primaryKey(),
+  author: text().notNull(),
+  message: text().notNull(),
+  created: integer().notNull(),
+}, t => [index("guestbook_created").on(t.created)]);

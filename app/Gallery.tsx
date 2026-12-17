@@ -1,6 +1,6 @@
 "use client"
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import { Clapperboard, Compass, Film, Info, Play, X, ZoomIn, ZoomOut } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react"
+import { Clapperboard, Compass, Film, Info, Mail, Play, Send, X, ZoomIn, ZoomOut } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -29,6 +29,7 @@ function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
 import { urlFor, type Show } from "./model"
 import {
   COLS,
+  MAILBOX,
   ROWS,
   SPAWN,
   TILE_W,
@@ -55,6 +56,20 @@ type HitBox = {
   cy: number
   rx: number
   ry: number
+}
+
+type MailboxHit = {
+  cx: number
+  cy: number
+  rx: number
+  ry: number
+}
+
+type GuestbookNote = {
+  id: string
+  author: string
+  message: string
+  created: number
 }
 
 type Facing = "se" | "sw" | "ne" | "nw"
@@ -556,6 +571,233 @@ function drawCampusModel(
   ctx.restore()
 }
 
+function drawMailboxWithPigeon(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  row: number,
+  highlighted: boolean,
+  time: number,
+): MailboxHit {
+  const c = isoToScreen(col + 0.5, row + 0.5)
+  const bx = Math.round(c.x)
+  const by = Math.round(c.y)
+
+  // 1. Projected angled floor shadow
+  ctx.save()
+  ctx.fillStyle = "rgba(10, 13, 22, 0.24)"
+  ctx.beginPath()
+  ctx.ellipse(bx + 12, by + 4, 20, 7, 0.22, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  // Subtle warm highlight halo when hovered or nearby
+  if (highlighted) {
+    ctx.save()
+    ctx.strokeStyle = "rgba(255, 214, 136, 0.85)"
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.ellipse(bx, by + 1, 18, 10, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  // 2. Vintage red cast-iron post + base collar
+  ctx.fillStyle = "#8a111a"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.2
+  ctx.fillRect(bx - 6, by - 4, 12, 5)
+  ctx.strokeRect(bx - 6, by - 4, 12, 5)
+
+  // Vertical crimson post
+  const postH = 52
+  ctx.fillStyle = "#c91c28"
+  ctx.fillRect(bx - 3, by - postH, 6, postH - 3)
+  ctx.fillStyle = "#e83b47"
+  ctx.fillRect(bx - 2, by - postH, 2, postH - 3)
+  ctx.fillStyle = "#8c1019"
+  ctx.fillRect(bx + 1, by - postH, 2, postH - 3)
+  ctx.strokeRect(bx - 3, by - postH, 6, postH - 3)
+
+  // Golden acorn finial on top of post
+  ctx.fillStyle = "#f2cb6e"
+  ctx.beginPath()
+  ctx.arc(bx, by - postH - 3, 3.6, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = "#fff4c8"
+  ctx.fillRect(bx - 1.5, by - postH - 5, 1.5, 1.5)
+
+  // 3. Left horizontal arm + hanging red plaque with golden "916"
+  const armY = by - 30
+  ctx.fillStyle = "#c91c28"
+  ctx.fillRect(bx - 21, armY - 2, 18, 4)
+  ctx.fillStyle = "#ea3a46"
+  ctx.fillRect(bx - 21, armY - 2, 18, 1.5)
+  ctx.strokeRect(bx - 21, armY - 2, 18, 4)
+  // Left end knob
+  ctx.fillStyle = "#c91c28"
+  ctx.beginPath()
+  ctx.arc(bx - 22, armY, 2.8, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  // Hanging plaque
+  ctx.fillStyle = "#b81722"
+  ctx.fillRect(bx - 19, armY + 3, 14, 10)
+  ctx.strokeRect(bx - 19, armY + 3, 14, 10)
+  ctx.fillStyle = "#f4cf74"
+  ctx.font = "bold 7px monospace"
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  ctx.fillText("916", bx - 12, armY + 8.5)
+
+  // 4. Arched red metal mailbox body mounted to the right of the post
+  const mx = bx + 2
+  const my = by - 46
+  // Barrel side (left-to-right arched roof)
+  ctx.fillStyle = "#b31621"
+  ctx.beginPath()
+  ctx.moveTo(mx, my + 8)
+  ctx.quadraticCurveTo(mx + 4, my - 1, mx + 12, my)
+  ctx.lineTo(mx + 22, my + 4)
+  ctx.lineTo(mx + 22, my + 18)
+  ctx.lineTo(mx, my + 15)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Roof highlight stripe
+  ctx.fillStyle = "#e63946"
+  ctx.beginPath()
+  ctx.moveTo(mx + 2, my + 5)
+  ctx.quadraticCurveTo(mx + 6, my + 1, mx + 13, my + 2)
+  ctx.lineTo(mx + 21, my + 5)
+  ctx.lineTo(mx + 19, my + 7)
+  ctx.lineTo(mx + 3, my + 7)
+  ctx.closePath()
+  ctx.fill()
+
+  // Front arched door face (facing viewer right-front)
+  ctx.fillStyle = "#c91c28"
+  ctx.beginPath()
+  ctx.moveTo(mx + 13, my + 19)
+  ctx.lineTo(mx + 13, my + 9)
+  ctx.quadraticCurveTo(mx + 19, my + 1, mx + 25, my + 9)
+  ctx.lineTo(mx + 25, my + 19)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Mail slot + golden lock knob
+  ctx.fillStyle = "#3a070c"
+  ctx.fillRect(mx + 15, my + 13, 8, 2)
+  ctx.fillStyle = "#d9dee8"
+  ctx.fillRect(mx + 18, my + 7, 2.5, 2.5)
+  ctx.fillStyle = "#f2cb6e"
+  ctx.beginPath()
+  ctx.arc(mx + 19.2, my + 10.5, 1.8, 0, Math.PI * 2)
+  ctx.fill()
+
+  // 5. Animated Messenger Pigeon perched naturally on top of the arched mailbox roof
+  const px = mx + 12
+  const py = my + 1
+  const breathe = Math.sin(time * 2.8) * 0.65
+  // Periodic natural head bob / looking around
+  const lookCycle = time % 4.6
+  const headBob =
+    lookCycle < 0.45
+      ? Math.sin((lookCycle / 0.45) * Math.PI) * 1.8
+      : lookCycle > 2.2 && lookCycle < 2.65
+        ? Math.sin(((lookCycle - 2.2) / 0.45) * Math.PI) * 1.4
+        : 0
+  const lookRight = Math.sin(time * 0.45) > -0.25 ? 1 : -1
+  // Periodic gentle wing ruffle
+  const ruffleCycle = time % 6.8
+  const wingRuffle = ruffleCycle < 0.5 ? Math.sin(ruffleCycle * 28) * 1.6 : 0
+
+  // Tiny orange feet gripping the red roof
+  ctx.strokeStyle = "#e08e36"
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.moveTo(px - 2, py + 1)
+  ctx.lineTo(px - 2, py - 2)
+  ctx.moveTo(px + 2, py + 1)
+  ctx.lineTo(px + 2, py - 2)
+  ctx.stroke()
+
+  // Tiny white parchment scroll tied to messenger pigeon's leg
+  ctx.fillStyle = "#f7eed6"
+  ctx.fillRect(px + 1, py - 2.5, 4, 2.5)
+  ctx.fillStyle = "#c91c28"
+  ctx.fillRect(px + 2.5, py - 2.5, 1, 2.5)
+
+  // Tail feathers
+  ctx.fillStyle = "#525b6a"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(px - 4 * lookRight, py - 5 + breathe)
+  ctx.lineTo(px - 11 * lookRight, py - 3 + breathe)
+  ctx.lineTo(px - 9 * lookRight, py - 7 + breathe)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Pigeon plump body
+  ctx.fillStyle = "#a8b2c0"
+  ctx.beginPath()
+  ctx.ellipse(px, py - 6 + breathe, 6.2, 4.4, -0.15 * lookRight, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // Lighter chest highlight
+  ctx.fillStyle = "#d5dce6"
+  ctx.beginPath()
+  ctx.ellipse(px + 2 * lookRight, py - 5.5 + breathe, 3.2, 2.6, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Folded wing with dark pigeon bars + occasional ruffle
+  ctx.fillStyle = "#7e8999"
+  ctx.beginPath()
+  ctx.ellipse(px - 1 * lookRight, py - 6.2 + breathe - wingRuffle * 0.6, 4.8, 2.8 + Math.abs(wingRuffle) * 0.4, -0.18 * lookRight, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = "#414957"
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.moveTo(px - 3.5 * lookRight, py - 5.5 + breathe - wingRuffle * 0.5)
+  ctx.lineTo(px + 1 * lookRight, py - 7.5 + breathe - wingRuffle * 0.5)
+  ctx.stroke()
+
+  // Iridescent green/violet neck sheen
+  const hx = px + (4.2 + headBob * 0.6) * lookRight
+  const hy = py - 11.2 + breathe + headBob * 0.4
+  ctx.fillStyle = "#4b9178"
+  ctx.beginPath()
+  ctx.ellipse(px + 3.2 * lookRight, py - 8.6 + breathe, 2.6, 2.2, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Head
+  ctx.fillStyle = "#b8c1ce"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.arc(hx, hy, 3.2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // Eye + tiny orange beak
+  ctx.fillStyle = "#0e121a"
+  ctx.fillRect(hx + 0.8 * lookRight - 0.6, hy - 0.9, 1.4, 1.4)
+  ctx.fillStyle = "#e89a3c"
+  ctx.beginPath()
+  ctx.moveTo(hx + 2.6 * lookRight, hy - 0.6)
+  ctx.lineTo(hx + 5.6 * lookRight, hy + 0.3)
+  ctx.lineTo(hx + 2.6 * lookRight, hy + 1.2)
+  ctx.closePath()
+  ctx.fill()
+
+  return { cx: bx + 2, cy: by - 28, rx: 28, ry: 34 }
+}
+
 function drawFloorWallShadow(
   ctx: CanvasRenderingContext2D,
   col: number,
@@ -713,6 +955,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     idleTime: 0,
     path: [] as { col: number; row: number }[],
     pendingSlot: null as PanelSlot | null,
+    pendingMailbox: false,
     targetMarker: null as { col: number; row: number; ttl: number } | null,
   })
   const cameraRef = useRef({
@@ -721,6 +964,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   })
   const keysRef = useRef(new Set<string>())
   const hitBoxesRef = useRef<HitBox[]>([])
+  const mailboxHitRef = useRef<MailboxHit | null>(null)
+  const hoverMailboxRef = useRef(false)
+  const nearMailboxRef = useRef(false)
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const frontAvatarRef = useRef<HTMLImageElement | null>(null)
   const backAvatarRef = useRef<HTMLImageElement | null>(null)
@@ -737,6 +983,64 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const [selected, setSelected] = useState<PanelSlot | null>(null)
   const [nearby, setNearby] = useState<PanelSlot | null>(null)
   const [hoveredSlot, setHoveredSlot] = useState<PanelSlot | null>(null)
+  const [hoverMailbox, setHoverMailbox] = useState(false)
+  const [nearMailbox, setNearMailbox] = useState(false)
+  const [mailboxOpen, setMailboxOpen] = useState(false)
+  const [notes, setNotes] = useState<GuestbookNote[]>([])
+  const [notesLoading, setNotesLoading] = useState(false)
+  const [noteAuthor, setNoteAuthor] = useState("")
+  const [noteText, setNoteText] = useState("")
+  const [noteBusy, setNoteBusy] = useState(false)
+  const [noteStatus, setNoteStatus] = useState("")
+
+  async function loadGuestbook() {
+    setNotesLoading(true)
+    try {
+      const res = await fetch("/api/guestbook", { cache: "no-store" })
+      if (res.ok) {
+        const json = (await res.json()) as { notes?: GuestbookNote[] }
+        setNotes(json.notes ?? [])
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setNotesLoading(false)
+    }
+  }
+
+  function openMailbox() {
+    setSelected(null)
+    setMailboxOpen(true)
+    setNoteStatus("")
+    void loadGuestbook()
+  }
+
+  async function submitGuestbookNote(ev: FormEvent) {
+    ev.preventDefault()
+    const msg = noteText.trim()
+    if (msg.length < 2 || noteBusy) return
+    setNoteBusy(true)
+    setNoteStatus("")
+    try {
+      const res = await fetch("/api/guestbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ author: noteAuthor.trim(), message: msg }),
+      })
+      const json = (await res.json()) as { note?: GuestbookNote; error?: string }
+      if (!res.ok || !json.note) {
+        setNoteStatus(json.error || "Not gönderilemedi.")
+      } else {
+        setNotes((prev) => [json.note!, ...prev])
+        setNoteText("")
+        setNoteStatus("Notun güvercinle hatıra defterine bırakıldı!")
+      }
+    } catch {
+      setNoteStatus("Bağlantı hatası, lütfen tekrar dene.")
+    } finally {
+      setNoteBusy(false)
+    }
+  }
 
   useEffect(() => {
     if (!frontAvatarRef.current) {
@@ -781,10 +1085,12 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
-        if (selected) setSelected(null)
+        if (mailboxOpen) setMailboxOpen(false)
+        else if (selected) setSelected(null)
         else onExit()
         return
       }
+      if (mailboxOpen) return
       if (
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"].includes(
           ev.key,
@@ -794,9 +1100,14 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         ev.preventDefault()
         keysRef.current.add(ev.key.toLowerCase())
       }
-      if ((ev.key === "Enter" || ev.key === " ") && !selected && nearby) {
-        ev.preventDefault()
-        setSelected(nearby)
+      if ((ev.key === "Enter" || ev.key === " ") && !selected) {
+        if (nearMailbox) {
+          ev.preventDefault()
+          openMailbox()
+        } else if (nearby) {
+          ev.preventDefault()
+          setSelected(nearby)
+        }
       }
     }
     const up = (ev: KeyboardEvent) => keysRef.current.delete(ev.key.toLowerCase())
@@ -806,7 +1117,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [nearby, onExit, selected])
+  }, [mailboxOpen, nearMailbox, nearby, onExit, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -906,6 +1217,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             const arrived = p.pendingSlot
             p.pendingSlot = null
             setSelected(arrived)
+          } else if (p.path.length === 0 && p.pendingMailbox) {
+            p.pendingMailbox = false
+            openMailbox()
           }
         } else {
           p.col += (dx / dist) * speed * dt
@@ -973,6 +1287,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           }
         }
         setNearby((prev) => (prev?.index === closest?.index ? prev : closest))
+        const mbDist = Math.hypot(p.col - (MAILBOX.col + 0.5), p.row - (MAILBOX.row + 0.5))
+        const isNearMb = mbDist < 2.2
+        nearMailboxRef.current = isNearMb
+        setNearMailbox((prev) => (prev === isNearMb ? prev : isNearMb))
       }
 
       // Render crisp HD-2D museum scene
@@ -1051,6 +1369,14 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             drawFlagpole(ctx, c, r, kind, ticaretLogoRef.current, t)
           } else if (kind === "campus-model") {
             drawCampusModel(ctx, c, r, campusImgRef.current, campusShadowRef.current)
+          } else if (kind === "mailbox") {
+            mailboxHitRef.current = drawMailboxWithPigeon(
+              ctx,
+              c,
+              r,
+              hoverMailboxRef.current || nearMailboxRef.current,
+              t,
+            )
           }
         }
 
@@ -1118,22 +1444,36 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     return null
   }
 
-  function walkTo(goalCol: number, goalRow: number, slot: PanelSlot | null = null) {
+  function walkTo(goalCol: number, goalRow: number, slot: PanelSlot | null = null, toMailbox = false) {
     const p = playerRef.current
     const path = findPath(map.grid, p.col, p.row, goalCol, goalRow)
     if (path.length === 0) {
       if (slot) setSelected(slot)
+      else if (toMailbox) openMailbox()
       return
     }
     p.path = path
     p.pendingSlot = slot
+    p.pendingMailbox = toMailbox
     const end = path[path.length - 1]
     p.targetMarker = { col: end.col, row: end.row, ttl: 1.1 }
+  }
+
+  function isHitMailbox(wx: number, wy: number) {
+    const mb = mailboxHitRef.current
+    return Boolean(mb && Math.abs(wx - mb.cx) <= mb.rx && Math.abs(wy - mb.cy) <= mb.ry)
   }
 
   function handlePointerDown(ev: ReactPointerEvent<HTMLCanvasElement>) {
     if (!ev.isPrimary) return
     const { wx, wy } = toWorld(ev)
+    if (isHitMailbox(wx, wy)) {
+      const p = playerRef.current
+      const dist = Math.hypot(p.col - (MAILBOX.col + 0.5), p.row - (MAILBOX.row + 0.5))
+      if (dist < 2.2) openMailbox()
+      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true)
+      return
+    }
     const hit = findHitSlot(wx, wy)
     if (hit) {
       const p = playerRef.current
@@ -1149,7 +1489,12 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   function handlePointerMove(ev: ReactPointerEvent<HTMLCanvasElement>) {
     if (ev.pointerType !== "mouse") return
     const { wx, wy } = toWorld(ev)
-    const hit = findHitSlot(wx, wy)
+    const mbHit = isHitMailbox(wx, wy)
+    if (hoverMailboxRef.current !== mbHit) {
+      hoverMailboxRef.current = mbHit
+      setHoverMailbox(mbHit)
+    }
+    const hit = mbHit ? null : findHitSlot(wx, wy)
     const id = hit ? hit.index : null
     if (hoverIdRef.current !== id) {
       hoverIdRef.current = id
@@ -1158,13 +1503,30 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   }
 
   const wingInfo = WINGS[activeWing]
+  const todayLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat("tr-TR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date()),
+    [],
+  )
+  const formatNoteDate = (ts: number) =>
+    new Intl.DateTimeFormat("tr-TR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(ts))
 
   return (
     <div className="galleryStage">
       <canvas
         ref={canvasRef}
         className="galleryCanvas"
-        style={{ cursor: hoveredSlot ? "pointer" : "crosshair" }}
+        style={{ cursor: hoveredSlot || hoverMailbox ? "pointer" : "crosshair" }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
       />
@@ -1221,19 +1583,104 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         })}
       </div>
 
-      {nearby && (
+      {(nearMailbox || nearby) && (
         <div className="galleryBottom">
-          <button
-            type="button"
-            className="primary galleryPrompt"
-            onClick={() => setSelected(nearby)}
+          {nearMailbox ? (
+            <button type="button" className="primary galleryPrompt" onClick={openMailbox}>
+              <Mail size={18} />
+              <span>
+                <b>Hatıra Defteri</b> · Not Bırak
+              </span>
+            </button>
+          ) : (
+            nearby && (
+              <button
+                type="button"
+                className="primary galleryPrompt"
+                onClick={() => setSelected(nearby)}
+              >
+                <Film size={18} />
+                <span>
+                  <b>{nearby.show ? nearby.show.title : `Proje ${nearby.index + 1}`}</b> ·{" "}
+                  {nearby.show ? "İzle" : "İncele"}
+                </span>
+              </button>
+            )
+          )}
+        </div>
+      )}
+
+      {mailboxOpen && (
+        <div className="shade galleryShade" onClick={() => setMailboxOpen(false)}>
+          <div
+            className="guestbookModal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hatıra Defteri"
+            onClick={(ev) => ev.stopPropagation()}
           >
-            <Film size={18} />
-            <span>
-              <b>{nearby.show ? nearby.show.title : `Proje ${nearby.index + 1}`}</b> ·{" "}
-              {nearby.show ? "İzle" : "İncele"}
-            </span>
-          </button>
+            <div className="guestbookTop">
+              <div>
+                <div className="guestbookStamp">POSTA KUTUSU 916 · {todayLabel}</div>
+                <h2>Hatıra Defteri</h2>
+              </div>
+              <button type="button" aria-label="Kapat" onClick={() => setMailboxOpen(false)}>
+                <X />
+              </button>
+            </div>
+
+            <form className="guestbookForm" onSubmit={submitGuestbookNote}>
+              <input
+                type="text"
+                maxLength={48}
+                placeholder="Adın veya imzan (isteğe bağlı)"
+                value={noteAuthor}
+                onChange={(ev) => setNoteAuthor(ev.target.value)}
+              />
+              <textarea
+                rows={3}
+                maxLength={280}
+                placeholder="Bugünün tarihine sergi hakkında bir not düş..."
+                value={noteText}
+                onChange={(ev) => setNoteText(ev.target.value)}
+                required
+              />
+              <div className="guestbookFormFoot">
+                <span className="guestbookCount">{noteText.length}/280</span>
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={noteBusy || noteText.trim().length < 2}
+                >
+                  <Send size={15} /> {noteBusy ? "Gönderiliyor..." : "Notu Bırak"}
+                </button>
+              </div>
+              {noteStatus && <div className="guestbookStatus">{noteStatus}</div>}
+            </form>
+
+            <div className="guestbookPool">
+              <div className="guestbookPoolTitle">
+                MESAJ HAVUZU ({notes.length})
+              </div>
+              {notesLoading && notes.length === 0 ? (
+                <p className="guestbookEmpty">Notlar yükleniyor...</p>
+              ) : notes.length === 0 ? (
+                <p className="guestbookEmpty">
+                  Henüz not bırakılmadı. Sergi hatıra defterinin ilk satırını sen yaz!
+                </p>
+              ) : (
+                notes.map((n) => (
+                  <article key={n.id} className="guestbookCard">
+                    <div className="guestbookCardMeta">
+                      <span>{n.author}</span>
+                      <time>{formatNoteDate(n.created)}</time>
+                    </div>
+                    <p>{n.message}</p>
+                  </article>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       )}
 
