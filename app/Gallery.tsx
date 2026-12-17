@@ -6,8 +6,6 @@ import {
   COLS,
   ROWS,
   SPAWN,
-  TILE_H,
-  TILE_W,
   WALL_H,
   WINGS,
   buildMuseumMap,
@@ -34,7 +32,13 @@ type HitBox = {
 
 type Facing = "se" | "sw" | "ne" | "nw"
 
-function drawPixelVisitor(
+const PIXEL_SCALE = 2
+const OUTLINE = "#14161c"
+
+// Custom 8-bit/16-bit pixel avatar inspired by 12_8bit.png:
+// spiky dark hair, oval black sunglasses, checkered charcoal cardigan with silver buttons,
+// black tee + silver chain, dark tailored trousers + belt buckle, chunky black boots.
+function drawPixelAvatar(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -42,61 +46,101 @@ function drawPixelVisitor(
   step: number,
   walking: boolean,
 ) {
-  const px = 2.4
-  const bob = walking ? Math.abs(Math.sin(step * Math.PI)) * 2.5 : Math.sin(step * 1.4) * 0.6
-  const swing = walking ? Math.sin(step * Math.PI * 2) * 2.2 : 0
+  const s = 1.85
+  const frame = walking ? Math.floor(step * 4) % 4 : 0
+  const bob = walking ? (frame % 2 === 1 ? 2 : 0) : 0
   const flip = facing === "sw" || facing === "nw" ? -1 : 1
   const back = facing === "ne" || facing === "nw"
+  const stride = frame === 1 ? 1 : frame === 3 ? -1 : 0
 
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
 
-  // Soft floor shadow
-  ctx.fillStyle = "rgba(10, 13, 20, 0.36)"
-  ctx.beginPath()
-  ctx.ellipse(0, 1, 10, 5, 0, 0, Math.PI * 2)
-  ctx.fill()
+  // Pixel oval floor shadow
+  ctx.fillStyle = "rgba(14, 16, 24, 0.42)"
+  ctx.fillRect(-10, -2, 20, 5)
+  ctx.fillRect(-7, -4, 14, 9)
 
   ctx.translate(0, -bob)
   ctx.scale(flip, 1)
 
-  const rect = (gx: number, gy: number, gw: number, gh: number, color: string) => {
+  const p = (gx: number, gy: number, gw: number, gh: number, color: string) => {
     ctx.fillStyle = color
-    ctx.fillRect(Math.round(gx * px), Math.round(gy * px), Math.round(gw * px), Math.round(gh * px))
+    ctx.fillRect(Math.round(gx * s), Math.round(gy * s), Math.round(gw * s), Math.round(gh * s))
   }
 
-  // Shoes & legs (animated stride)
-  const legL = Math.round(swing * 0.5)
-  const legR = -legL
-  rect(-2.5, -4 + legL * 0.25, 2, 4, "#242936")
-  rect(0.5, -4 + legR * 0.25, 2, 4, "#1c202b")
-  rect(-2.7, -1 + legL * 0.25, 2.4, 1.3, "#12141b")
-  rect(0.3, -1 + legR * 0.25, 2.4, 1.3, "#12141b")
+  // Outer silhouette black outline (chunky 8-bit border)
+  p(-5, -24, 10, 8, OUTLINE) // head & hair outline
+  p(-6, -16, 12, 9, OUTLINE) // cardigan & arms outline
+  p(-4, -7, 8, 7, OUTLINE) // trousers & boots outline
 
-  // Museum trench / gallery coat
-  rect(-3.5, -10, 7, 6.2, "#2f3d56")
-  rect(-2.5, -10, 5, 5.5, "#3a4b68")
-  // Warm gold scarf
-  rect(-3, -10.5, 6, 1.6, "#ffd192")
-  if (!back) rect(0.5, -9, 1.4, 2.5, "#e6b46f")
+  // Chunky black boots + stride
+  const lY = stride > 0 ? -1 : 0
+  const rY = stride < 0 ? -1 : 0
+  p(-4, -2 + lY, 3.5, 2.2, "#12141a")
+  p(-3.5, -1.6 + lY, 1.5, 0.8, "#565b66") // leather shine
+  p(0.5, -2 + rY, 3.5, 2.2, "#12141a")
+  p(1.2, -1.6 + rY, 1.5, 0.8, "#565b66")
 
-  // Arms
-  rect(-4.6, -9.2 - legL * 0.18, 1.4, 4.4, "#283449")
-  rect(3.2, -9.2 - legR * 0.18, 1.4, 4.4, "#283449")
-  rect(-4.5, -5.2 - legL * 0.18, 1.2, 1.1, "#f2c9a0")
-  rect(3.3, -5.2 - legR * 0.18, 1.2, 1.1, "#f2c9a0")
+  // Dark charcoal tailored trousers
+  p(-3.5, -7 + lY * 0.5, 3, 5.2, "#2a2d35")
+  p(0.5, -7 + rY * 0.5, 3, 5.2, "#22252c")
+  p(-0.3, -7, 0.7, 5, OUTLINE) // trouser split
 
-  // Head
-  rect(-2.8, -15.5, 5.6, 5, "#f4cba2")
-  // Hair
-  rect(-3.1, -16.8, 6.2, 2.3, "#2b211d")
+  // Black belt + silver buckle
+  p(-3.5, -8, 7, 1.2, "#15171d")
+  if (!back) p(-0.8, -8, 1.6, 1.2, "#d8dee8")
+
+  // Charcoal checkered knit cardigan (2-tone weave)
+  p(-5, -15, 10, 7.2, "#575c65")
+  for (let cy = 0; cy < 6; cy++) {
+    for (let cx = 0; cx < 9; cx++) {
+      if ((cx + cy) % 2 === 0) {
+        p(-4.6 + cx, -14.8 + cy * 1.1, 1, 1.1, "#41454d")
+      }
+    }
+  }
+  // Cardigan ribbed cuffs & arms
+  p(-5.6, -14.5 - stride * 0.4, 1.8, 5.4, "#4b5059")
+  p(3.8, -14.5 + stride * 0.4, 1.8, 5.4, "#3e424a")
+  // Hands
+  p(-5.5, -9.2 - stride * 0.4, 1.6, 1.5, "#efb482")
+  p(3.9, -9.2 + stride * 0.4, 1.6, 1.5, "#d89868")
+
+  if (!back) {
+    // Black inner crew-neck tee
+    p(-1.6, -15.2, 3.2, 7.2, "#171920")
+    // Silver chain necklace
+    p(-1.3, -14.5, 0.7, 0.9, "#e2e8f2")
+    p(-0.6, -13.7, 1.2, 0.8, "#e2e8f2")
+    p(0.6, -14.5, 0.7, 0.9, "#e2e8f2")
+    // Silver cardigan buttons
+    p(1.7, -13.8, 0.9, 0.9, "#dce2ec")
+    p(1.7, -11.6, 0.9, 0.9, "#dce2ec")
+    p(1.7, -9.4, 0.9, 0.9, "#dce2ec")
+  }
+
+  // Neck & head
+  p(-1.4, -16.5, 2.8, 1.6, "#d99869")
+  p(-3.6, -22, 7.2, 6, "#f0b684")
+  p(-3.6, -17.4, 7.2, 1.4, "#d69a6e") // subtle stubble / jaw shade
+
+  // Spiky textured dark hair
+  p(-4.2, -24.2, 8.4, 2.8, "#241b16")
+  p(-3.4, -25, 2, 1.2, "#241b16")
+  p(-0.8, -25.2, 2.2, 1.4, "#3a2b22")
+  p(1.8, -24.8, 2, 1.2, "#241b16")
   if (back) {
-    rect(-3.1, -15, 6.2, 3.8, "#2b211d")
+    p(-4.2, -22, 8.4, 5.2, "#241b16")
+    p(-2.5, -21, 5, 2.5, "#36281f")
   } else {
-    rect(-3.1, -15.2, 1.4, 2.4, "#2b211d")
-    // Eyes
-    rect(0.1, -13.4, 0.9, 1.1, "#181920")
-    rect(1.7, -13.4, 0.9, 1.1, "#181920")
+    p(-4.2, -22, 1.5, 3.4, "#241b16") // sideburn
+    // Iconic oval black sunglasses with white glint!
+    p(-2.8, -20.5, 2.6, 1.8, "#101218")
+    p(0.6, -20.5, 2.6, 1.8, "#101218")
+    p(-0.3, -20.1, 1, 0.7, "#101218") // bridge
+    p(-2.2, -20.1, 0.8, 0.6, "#eef2f8") // lens highlight
+    p(1.2, -20.1, 0.8, 0.6, "#eef2f8")
   }
 
   ctx.restore()
@@ -113,7 +157,7 @@ function drawWallBlock(
   const bottom = isoToScreen(col + 1, row + 1)
   const left = isoToScreen(col, row + 1)
 
-  // Top face
+  // Top cap
   ctx.fillStyle = theme.wallTop
   ctx.beginPath()
   ctx.moveTo(top.x, top.y - WALL_H)
@@ -123,7 +167,7 @@ function drawWallBlock(
   ctx.closePath()
   ctx.fill()
 
-  // South-west facing wall (visible along col -> col+1 at row+1) -> facing 'S'
+  // Front-left face ('S')
   ctx.fillStyle = theme.wallFront
   ctx.beginPath()
   ctx.moveTo(left.x, left.y - WALL_H)
@@ -133,7 +177,7 @@ function drawWallBlock(
   ctx.closePath()
   ctx.fill()
 
-  // South-east facing wall (visible along row -> row+1 at col+1) -> facing 'E'
+  // Front-right face ('E')
   ctx.fillStyle = theme.wallSide
   ctx.beginPath()
   ctx.moveTo(right.x, right.y - WALL_H)
@@ -143,98 +187,141 @@ function drawWallBlock(
   ctx.closePath()
   ctx.fill()
 
-  // Classical British Museum crown molding + baseboard trim
+  // British Museum wainscoting (darker lower panel band)
+  ctx.fillStyle = "rgba(12, 14, 20, 0.24)"
+  ctx.beginPath()
+  ctx.moveTo(left.x, left.y - 11)
+  ctx.lineTo(bottom.x, bottom.y - 11)
+  ctx.lineTo(bottom.x, bottom.y)
+  ctx.lineTo(left.x, left.y)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.beginPath()
+  ctx.moveTo(right.x, right.y - 11)
+  ctx.lineTo(bottom.x, bottom.y - 11)
+  ctx.lineTo(bottom.x, bottom.y)
+  ctx.lineTo(right.x, right.y)
+  ctx.closePath()
+  ctx.fill()
+
+  // Gold crown molding + dado rail
   ctx.strokeStyle = theme.trim
-  ctx.lineWidth = 1.4
+  ctx.lineWidth = 2
   ctx.beginPath()
   ctx.moveTo(left.x, left.y - WALL_H + 4)
   ctx.lineTo(bottom.x, bottom.y - WALL_H + 4)
   ctx.lineTo(right.x, right.y - WALL_H + 4)
   ctx.stroke()
 
-  ctx.strokeStyle = "rgba(18, 16, 14, 0.35)"
-  ctx.lineWidth = 2
+  // Crisp 8-bit dark pixel outlines
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.6
   ctx.beginPath()
-  ctx.moveTo(left.x, left.y - 4)
-  ctx.lineTo(bottom.x, bottom.y - 4)
-  ctx.lineTo(right.x, right.y - 4)
+  ctx.moveTo(top.x, top.y - WALL_H)
+  ctx.lineTo(right.x, right.y - WALL_H)
+  ctx.lineTo(bottom.x, bottom.y - WALL_H)
+  ctx.lineTo(left.x, left.y - WALL_H)
+  ctx.closePath()
+  ctx.stroke()
+
+  ctx.beginPath()
+  ctx.moveTo(left.x, left.y - WALL_H)
+  ctx.lineTo(left.x, left.y)
+  ctx.lineTo(bottom.x, bottom.y)
+  ctx.lineTo(right.x, right.y)
+  ctx.lineTo(right.x, right.y - WALL_H)
+  ctx.moveTo(bottom.x, bottom.y - WALL_H)
+  ctx.lineTo(bottom.x, bottom.y)
   ctx.stroke()
 }
 
 function drawPillar(ctx: CanvasRenderingContext2D, col: number, row: number) {
   const c = isoToScreen(col + 0.5, row + 0.5)
-  const h = WALL_H - 4
+  const h = WALL_H - 2
 
-  // Base pedestal
+  // Base pedestal with 8-bit outline
   ctx.fillStyle = "#b8ab95"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.6
   ctx.beginPath()
-  ctx.moveTo(c.x, c.y - 10)
+  ctx.moveTo(c.x, c.y - 11)
   ctx.lineTo(c.x + 15, c.y - 2)
-  ctx.lineTo(c.x, c.y + 6)
+  ctx.lineTo(c.x, c.y + 7)
   ctx.lineTo(c.x - 15, c.y - 2)
   ctx.closePath()
   ctx.fill()
+  ctx.stroke()
 
-  // Fluted classical column shaft
+  // Fluted classical shaft
   ctx.fillStyle = "#ded3bf"
   ctx.fillRect(c.x - 9, c.y - h, 18, h - 2)
-  ctx.fillStyle = "#c8baa2"
+  ctx.fillStyle = "#c4b69e"
   ctx.fillRect(c.x + 1, c.y - h, 8, h - 2)
-  ctx.fillStyle = "#eee5d5"
+  ctx.fillStyle = "#f2eadb"
   ctx.fillRect(c.x - 6, c.y - h + 4, 2, h - 10)
   ctx.fillRect(c.x - 1, c.y - h + 4, 2, h - 10)
+  ctx.strokeRect(c.x - 9, c.y - h, 18, h - 2)
 
   // Capital
   ctx.fillStyle = "#e8dcc6"
-  ctx.fillRect(c.x - 12, c.y - h - 5, 24, 6)
-  ctx.fillStyle = "#c4b49a"
-  ctx.fillRect(c.x - 11, c.y - h + 1, 22, 2)
+  ctx.fillRect(c.x - 12, c.y - h - 6, 24, 7)
+  ctx.strokeRect(c.x - 12, c.y - h - 6, 24, 7)
 }
 
 function drawBench(ctx: CanvasRenderingContext2D, col: number, row: number) {
   const c = isoToScreen(col + 0.5, row + 0.5)
-  // Shadow
-  ctx.fillStyle = "rgba(10,12,18,0.28)"
-  ctx.beginPath()
-  ctx.ellipse(c.x, c.y + 2, 18, 9, 0, 0, Math.PI * 2)
-  ctx.fill()
+  ctx.fillStyle = "rgba(12,14,20,0.34)"
+  ctx.fillRect(c.x - 16, c.y - 2, 32, 8)
 
-  // Wooden base legs
   ctx.fillStyle = "#5a3d28"
-  ctx.fillRect(c.x - 13, c.y - 7, 4, 8)
-  ctx.fillRect(c.x + 9, c.y - 7, 4, 8)
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.6
+  ctx.fillRect(c.x - 13, c.y - 7, 5, 9)
+  ctx.strokeRect(c.x - 13, c.y - 7, 5, 9)
+  ctx.fillRect(c.x + 8, c.y - 7, 5, 9)
+  ctx.strokeRect(c.x + 8, c.y - 7, 5, 9)
 
-  // Velvet museum cushion (isometric top)
+  // Burgundy velvet cushion
   ctx.fillStyle = "#7a2c32"
   ctx.beginPath()
-  ctx.moveTo(c.x, c.y - 16)
+  ctx.moveTo(c.x, c.y - 18)
   ctx.lineTo(c.x + 18, c.y - 7)
-  ctx.lineTo(c.x, c.y + 2)
+  ctx.lineTo(c.x, c.y + 4)
   ctx.lineTo(c.x - 18, c.y - 7)
   ctx.closePath()
   ctx.fill()
-
-  ctx.strokeStyle = "#d9b56c"
-  ctx.lineWidth = 1
   ctx.stroke()
+
+  ctx.fillStyle = "#963941"
+  ctx.fillRect(c.x - 6, c.y - 10, 12, 4)
 }
 
 function drawPlant(ctx: CanvasRenderingContext2D, col: number, row: number) {
   const c = isoToScreen(col + 0.5, row + 0.5)
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.6
+
   // Stone planter
   ctx.fillStyle = "#a89882"
   ctx.fillRect(c.x - 9, c.y - 12, 18, 12)
+  ctx.strokeRect(c.x - 9, c.y - 12, 18, 12)
   ctx.fillStyle = "#c7b9a4"
-  ctx.fillRect(c.x - 11, c.y - 15, 22, 4)
+  ctx.fillRect(c.x - 11, c.y - 16, 22, 5)
+  ctx.strokeRect(c.x - 11, c.y - 16, 22, 5)
 
-  // Pixel laurel leaves
+  // Chunky pixel laurel leaves with black outline
   const blobs = [
-    [-7, -22, 6, "#2d5c43"],
-    [6, -21, 6, "#244c37"],
-    [0, -28, 7, "#3a7354"],
-    [-3, -34, 5, "#488965"],
-    [4, -31, 5, "#33694c"],
+    [-7, -23, 6, "#2d5c43"],
+    [6, -22, 6, "#234a35"],
+    [0, -29, 7, "#3a7354"],
+    [-3, -35, 5, "#4d916b"],
+    [4, -32, 5, "#33694c"],
   ] as const
+  for (const [dx, dy, r, color] of blobs) {
+    ctx.fillStyle = OUTLINE
+    ctx.fillRect(c.x + dx - r - 1.5, c.y + dy - r - 1.5, r * 2 + 3, r * 2 + 3)
+  }
   for (const [dx, dy, r, color] of blobs) {
     ctx.fillStyle = color
     ctx.fillRect(c.x + dx - r, c.y + dy - r, r * 2, r * 2)
@@ -256,15 +343,13 @@ function drawPaintingOnWall(
   const p0 = isS ? left : bottom
   const p1 = isS ? bottom : right
 
-  // Wall surface vector (u along wall width, v downward along wall height)
   const ux = p1.x - p0.x
   const uy = p1.y - p0.y
 
-  // Frame corners in normalized wall coords: u in [0.22, 0.78], height from top [10, 44]
-  const uA = 0.2
-  const uB = 0.8
-  const topY = -WALL_H + 10
-  const botY = -WALL_H + 44
+  const uA = 0.18
+  const uB = 0.82
+  const topY = -WALL_H + 8
+  const botY = -WALL_H + 36
 
   const tl = { x: p0.x + ux * uA, y: p0.y + uy * uA + topY }
   const tr = { x: p0.x + ux * uB, y: p0.y + uy * uB + topY }
@@ -274,32 +359,30 @@ function drawPaintingOnWall(
   const cx = (tl.x + br.x) / 2
   const cy = (tl.y + br.y) / 2
 
-  // Warm museum spotlight cone above active student films
+  // Warm museum spotlight cone above active films
   if (slot.show) {
-    const pulse = 0.22 + Math.sin(time * 2 + slot.index) * 0.04
-    const grad = ctx.createLinearGradient(cx, tl.y - 10, cx, bl.y + 12)
-    grad.addColorStop(0, `rgba(255, 224, 155, ${highlighted ? 0.45 : pulse})`)
+    const pulse = 0.24 + Math.sin(time * 2 + slot.index) * 0.04
+    const grad = ctx.createLinearGradient(cx, tl.y - 8, cx, bl.y + 10)
+    grad.addColorStop(0, `rgba(255, 224, 155, ${highlighted ? 0.5 : pulse})`)
     grad.addColorStop(1, "rgba(255, 224, 155, 0)")
     ctx.fillStyle = grad
     ctx.beginPath()
-    ctx.moveTo(cx - 4, tl.y - 7)
-    ctx.lineTo(cx + 4, tl.y - 7)
-    ctx.lineTo(br.x + 8, br.y + 6)
-    ctx.lineTo(bl.x - 8, bl.y + 6)
+    ctx.moveTo(cx - 4, tl.y - 6)
+    ctx.lineTo(cx + 4, tl.y - 6)
+    ctx.lineTo(br.x + 7, br.y + 5)
+    ctx.lineTo(bl.x - 7, bl.y + 5)
     ctx.closePath()
     ctx.fill()
 
-    // Brass gallery lamp bar
-    ctx.strokeStyle = "#f2cb7a"
-    ctx.lineWidth = 2.2
-    ctx.beginPath()
-    ctx.moveTo((tl.x + tr.x) / 2 - 5, (tl.y + tr.y) / 2 - 5)
-    ctx.lineTo((tl.x + tr.x) / 2 + 5, (tl.y + tr.y) / 2 - 5)
-    ctx.stroke()
+    // Brass lamp pixel bar
+    ctx.fillStyle = "#f2cb7a"
+    ctx.fillRect(Math.round((tl.x + tr.x) / 2 - 5), Math.round((tl.y + tr.y) / 2 - 6), 10, 3)
   }
 
-  // Gilded outer frame
+  // Gilded outer frame with crisp 8-bit outline
   ctx.fillStyle = highlighted ? "#ffe5a3" : slot.show ? "#d9b15f" : "#6e6556"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 2
   ctx.beginPath()
   ctx.moveTo(tl.x, tl.y)
   ctx.lineTo(tr.x, tr.y)
@@ -307,12 +390,13 @@ function drawPaintingOnWall(
   ctx.lineTo(bl.x, bl.y)
   ctx.closePath()
   ctx.fill()
+  ctx.stroke()
 
-  // Inner canvas area (skewed affine transform so real 9:16 poster maps onto the isometric wall!)
+  // Skewed inner poster
   const pad = 2.4
-  const itl = { x: tl.x + (tr.x - tl.x) * 0.1, y: tl.y + (tr.y - tl.y) * 0.1 + pad }
-  const itr = { x: tr.x - (tr.x - tl.x) * 0.1, y: tr.y - (tr.y - tl.y) * 0.1 + pad }
-  const ibl = { x: bl.x + (br.x - bl.x) * 0.1, y: bl.y + (br.y - bl.y) * 0.1 - pad }
+  const itl = { x: tl.x + (tr.x - tl.x) * 0.12, y: tl.y + (tr.y - tl.y) * 0.12 + pad }
+  const itr = { x: tr.x - (tr.x - tl.x) * 0.12, y: tr.y - (tr.y - tl.y) * 0.12 + pad }
+  const ibl = { x: bl.x + (br.x - bl.x) * 0.12, y: bl.y + (br.y - bl.y) * 0.12 - pad }
 
   ctx.save()
   ctx.transform(
@@ -328,11 +412,11 @@ function drawPaintingOnWall(
   } else {
     ctx.fillStyle = slot.show ? "#182030" : "#1d222b"
     ctx.fillRect(0, 0, 100, 100)
-    ctx.strokeStyle = slot.show ? "rgba(255,209,146,0.55)" : "rgba(255,255,255,0.12)"
-    ctx.lineWidth = 4
+    ctx.strokeStyle = slot.show ? "rgba(255,209,146,0.6)" : "rgba(255,255,255,0.14)"
+    ctx.lineWidth = 6
     ctx.strokeRect(10, 10, 80, 80)
     ctx.fillStyle = slot.show ? "#ffd192" : "rgba(255,255,255,0.22)"
-    ctx.font = "bold 24px Georgia, serif"
+    ctx.font = "bold 26px monospace"
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
     ctx.fillText("9:16", 50, 52)
@@ -340,8 +424,8 @@ function drawPaintingOnWall(
   ctx.restore()
 
   if (highlighted && slot.show) {
-    ctx.strokeStyle = "#fff3c4"
-    ctx.lineWidth = 2
+    ctx.strokeStyle = "#fff5cc"
+    ctx.lineWidth = 2.4
     ctx.beginPath()
     ctx.moveTo(tl.x, tl.y)
     ctx.lineTo(tr.x, tr.y)
@@ -351,7 +435,7 @@ function drawPaintingOnWall(
     ctx.stroke()
   }
 
-  return { slot, cx, cy, rx: 18, ry: 22 }
+  return { slot, cx, cy, rx: 19, ry: 22 }
 }
 
 export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
@@ -369,20 +453,19 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   })
   const cameraRef = useRef({
     x: isoToScreen(SPAWN.col, SPAWN.row).x,
-    y: isoToScreen(SPAWN.col, SPAWN.row).y - 20,
+    y: isoToScreen(SPAWN.col, SPAWN.row).y - 14,
   })
   const keysRef = useRef(new Set<string>())
   const hitBoxesRef = useRef<HitBox[]>([])
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const hoverIdRef = useRef<number | null>(null)
 
-  const [zoom, setZoom] = useState(1.1)
+  const [zoom, setZoom] = useState(0.95)
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
   const [nearby, setNearby] = useState<PanelSlot | null>(null)
   const [hoveredSlot, setHoveredSlot] = useState<PanelSlot | null>(null)
 
-  // Preload all active show posters
   useEffect(() => {
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -394,7 +477,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     }
   }, [shows])
 
-  // Keyboard navigation (WASD / Arrows + Enter to open nearby painting)
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
@@ -403,7 +485,11 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         return
       }
       if (selected) return
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"].includes(ev.key)) {
+      if (
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"].includes(
+          ev.key,
+        )
+      ) {
         ev.preventDefault()
         keysRef.current.add(ev.key.toLowerCase())
       }
@@ -421,7 +507,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     }
   }, [nearby, onExit, selected])
 
-  // Main animation & rendering loop
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -432,7 +517,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     let last = performance.now()
     let wingTick = 0
 
-    // Group panels by their wall tile key for back-to-front painting
     const panelsByWall = new Map<string, PanelSlot[]>()
     for (const slot of map.slots) {
       const k = `${slot.col},${slot.row}`
@@ -446,17 +530,18 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       last = now
       const t = now / 1000
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      // True chunky 8-bit/16-bit pixel buffer (scaled up via CSS image-rendering: pixelated)
       const w = canvas.clientWidth
       const h = canvas.clientHeight
-      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(w * dpr)
-        canvas.height = Math.round(h * dpr)
+      const bw = Math.max(1, Math.floor(w / PIXEL_SCALE))
+      const bh = Math.max(1, Math.floor(h / PIXEL_SCALE))
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw
+        canvas.height = bh
       }
 
-      // 1. Update character movement (keyboard overrides click path)
       const p = playerRef.current
-      const speed = 4.6
+      const speed = 4.8
       let walking = false
 
       const keys = keysRef.current
@@ -519,18 +604,16 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
       }
 
-      p.step += dt * (walking ? 3.2 : 1)
+      p.step += dt * (walking ? 2.4 : 0.8)
       if (p.targetMarker) {
         p.targetMarker.ttl -= dt
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
       }
 
-      // Smooth camera follow
       const pScreen = isoToScreen(p.col, p.row)
       cameraRef.current.x += (pScreen.x - cameraRef.current.x) * Math.min(1, dt * 6.5)
-      cameraRef.current.y += (pScreen.y - 24 - cameraRef.current.y) * Math.min(1, dt * 6.5)
+      cameraRef.current.y += (pScreen.y - 14 - cameraRef.current.y) * Math.min(1, dt * 6.5)
 
-      // Periodically update current wing badge & nearby active painting
       wingTick += dt
       if (wingTick > 0.14) {
         wingTick = 0
@@ -551,17 +634,18 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         setNearby((prev) => (prev?.index === closest?.index ? prev : closest))
       }
 
-      // 2. Render frame
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      // Render into chunky pixel buffer
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.imageSmoothingEnabled = false
       ctx.fillStyle = "#0a0d14"
-      ctx.fillRect(0, 0, w, h)
+      ctx.fillRect(0, 0, bw, bh)
 
       ctx.save()
-      ctx.translate(w / 2, h / 2)
-      ctx.scale(zoom, zoom)
-      ctx.translate(-cameraRef.current.x, -cameraRef.current.y)
+      ctx.translate(Math.round(bw / 2), Math.round(bh / 2))
+      ctx.scale(zoom / PIXEL_SCALE, zoom / PIXEL_SCALE)
+      ctx.translate(-Math.round(cameraRef.current.x), -Math.round(cameraRef.current.y))
 
-      // 2a. Floor tiles
+      // Floor tiles with crisp pixel grout lines
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (map.grid[r][c] === "wall") continue
@@ -579,37 +663,45 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           ctx.lineTo(left.x, left.y)
           ctx.closePath()
           ctx.fill()
+
+          ctx.strokeStyle = "rgba(20, 22, 28, 0.14)"
+          ctx.lineWidth = 1
+          ctx.stroke()
         }
       }
 
-      // Center atrium inlaid limestone/gold medallion
+      // Center atrium inlaid floor medallion
       const mc = isoToScreen(SPAWN.col, SPAWN.row)
-      ctx.strokeStyle = "rgba(176, 134, 62, 0.5)"
-      ctx.lineWidth = 2
+      ctx.strokeStyle = "rgba(166, 124, 56, 0.65)"
+      ctx.lineWidth = 2.5
       ctx.beginPath()
-      ctx.ellipse(mc.x, mc.y, 64, 32, 0, 0, Math.PI * 2)
+      ctx.ellipse(mc.x, mc.y, 58, 38, 0, 0, Math.PI * 2)
       ctx.stroke()
       ctx.beginPath()
-      ctx.ellipse(mc.x, mc.y, 46, 23, 0, 0, Math.PI * 2)
+      ctx.ellipse(mc.x, mc.y, 42, 27, 0, 0, Math.PI * 2)
       ctx.stroke()
-      ctx.fillStyle = "rgba(115, 88, 46, 0.55)"
-      ctx.font = "bold 11px Georgia, serif"
+      ctx.fillStyle = "rgba(92, 68, 34, 0.72)"
+      ctx.font = "bold 12px monospace"
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
       ctx.fillText("STUDIO 9:16", mc.x, mc.y)
 
-      // Floor destination marker
+      // Pixel destination diamond marker
       if (p.targetMarker) {
         const tm = isoToScreen(p.targetMarker.col, p.targetMarker.row)
-        const pulse = 1 + Math.sin(t * 9) * 0.2
+        const pulse = 1 + Math.sin(t * 10) * 0.2
         ctx.strokeStyle = `rgba(255, 209, 146, ${Math.min(1, p.targetMarker.ttl)})`
-        ctx.lineWidth = 2
+        ctx.lineWidth = 2.5
         ctx.beginPath()
-        ctx.ellipse(tm.x, tm.y, 12 * pulse, 6 * pulse, 0, 0, Math.PI * 2)
+        ctx.moveTo(tm.x, tm.y - 8 * pulse)
+        ctx.lineTo(tm.x + 12 * pulse, tm.y)
+        ctx.lineTo(tm.x, tm.y + 8 * pulse)
+        ctx.lineTo(tm.x - 12 * pulse, tm.y)
+        ctx.closePath()
         ctx.stroke()
       }
 
-      // 2b. Depth-sorted walls, paintings, decor, and pixel visitor
+      // Depth-sorted walls, paintings, decor, and pixel avatar
       const hitBoxes: HitBox[] = []
       const playerDepth = Math.floor(p.col) + Math.floor(p.row)
       let playerDrawn = false
@@ -640,12 +732,12 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
 
         if (!playerDrawn && depth === playerDepth) {
-          drawPixelVisitor(ctx, pScreen.x, pScreen.y, p.facing, p.step, walking)
+          drawPixelAvatar(ctx, pScreen.x, pScreen.y, p.facing, p.step, walking)
           playerDrawn = true
         }
       }
       if (!playerDrawn) {
-        drawPixelVisitor(ctx, pScreen.x, pScreen.y, p.facing, p.step, walking)
+        drawPixelAvatar(ctx, pScreen.x, pScreen.y, p.facing, p.step, walking)
       }
 
       hitBoxesRef.current = hitBoxes
@@ -669,7 +761,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   }
 
   function findHitSlot(wx: number, wy: number): PanelSlot | null {
-    // Check in reverse order (frontmost paintings first)
     const boxes = hitBoxesRef.current
     for (let i = boxes.length - 1; i >= 0; i--) {
       const b = boxes[i]
@@ -736,7 +827,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         onPointerMove={handlePointerMove}
       />
 
-      {/* Top Museum HUD */}
       <div className="galleryTop">
         <div className="galleryBrand">
           <span className="brand">
@@ -751,7 +841,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             type="button"
             aria-label="Uzaklaştır"
             className="secondary"
-            onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.2).toFixed(2))))}
+            onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
           >
             <ZoomOut size={17} />
           </button>
@@ -759,7 +849,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             type="button"
             aria-label="Yakınlaştır"
             className="secondary"
-            onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.2).toFixed(2))))}
+            onClick={() => setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))}
           >
             <ZoomIn size={17} />
           </button>
@@ -769,7 +859,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         </div>
       </div>
 
-      {/* Wing Quick-Jump Bar */}
       <div className="galleryWings">
         {(["atrium", "medya", "halkla", "gorsel"] as WingId[]).map((id) => {
           const w = WINGS[id]
@@ -787,7 +876,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         })}
       </div>
 
-      {/* Hover / Hint / Nearby Film Bar */}
       <div className="galleryBottom">
         {nearby?.show ? (
           <button
@@ -811,7 +899,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         )}
       </div>
 
-      {/* Selected Film Modal Sheet */}
       {selected?.show && (
         <div className="shade" onClick={() => setSelected(null)}>
           <div
