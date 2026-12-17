@@ -8,5 +8,17 @@ export const metadata = {
 };
 export const viewport = {width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#090b10"};
 export default function Layout({children}:{children:React.ReactNode}){
-  return <html lang="tr"><body>{children}</body></html>
+  return (
+    <html lang="tr">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body>{children}</body>
+    </html>
+  )
 }

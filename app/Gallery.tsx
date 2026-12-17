@@ -1580,6 +1580,197 @@ function drawFloorWallShadow(
   }
 }
 
+function buildWelcomeBannerCanvas(): HTMLCanvasElement {
+  const W = 768
+  const H = 168
+  const canvas = document.createElement("canvas")
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext("2d")!
+
+  const padX = 14
+  const topBase = 12
+  const botBase = H - 14
+  const pins = [padX + 16, W * 0.35, W * 0.65, W - padX - 16]
+
+  // Natural gentle cloth wave (şile bezi pinned at 4 points, softly draped between pins)
+  const topY = (x: number) => {
+    let minD = 999
+    for (const px of pins) minD = Math.min(minD, Math.abs(x - px))
+    const swag = Math.min(1, minD / 115)
+    return topBase + swag * swag * 4.5 + Math.sin(x * 0.045) * 0.8
+  }
+  const botY = (x: number) =>
+    botBase + Math.sin(x * 0.032 + 0.8) * 2.6 + Math.cos(x * 0.085) * 1.1
+
+  const traceCloth = (offsetY = 0) => {
+    ctx.beginPath()
+    ctx.moveTo(padX, topY(padX) + offsetY)
+    for (let x = padX + 8; x <= W - padX; x += 8) {
+      ctx.lineTo(x, topY(x) + offsetY)
+    }
+    ctx.lineTo(W - padX, botY(W - padX) + offsetY)
+    for (let x = W - padX - 8; x >= padX; x -= 8) {
+      ctx.lineTo(x, botY(x) + offsetY)
+    }
+    ctx.closePath()
+  }
+
+  // 1. Soft cast shadow onto the burgundy museum wall
+  ctx.save()
+  ctx.fillStyle = "rgba(18, 6, 8, 0.36)"
+  ctx.translate(3, 5)
+  traceCloth(0)
+  ctx.fill()
+  ctx.restore()
+
+  // 2. Unbleached natural cream şile bezi cotton body
+  ctx.save()
+  traceCloth(0)
+  const baseGrad = ctx.createLinearGradient(0, topBase, 0, botBase)
+  baseGrad.addColorStop(0, "#f5edd9")
+  baseGrad.addColorStop(0.5, "#efe4cd")
+  baseGrad.addColorStop(1, "#e5d7bc")
+  ctx.fillStyle = baseGrad
+  ctx.fill()
+  ctx.clip()
+
+  // Signature şile bezi crinkled vertical gauze ripples
+  for (let x = padX; x < W - padX; x += 14) {
+    const wave = Math.sin(x * 0.13) * 0.5 + 0.5
+    ctx.fillStyle =
+      wave > 0.5
+        ? `rgba(255, 250, 238, ${(0.12 + wave * 0.14).toFixed(2)})`
+        : `rgba(142, 118, 86, ${(0.08 + (1 - wave) * 0.12).toFixed(2)})`
+    ctx.beginPath()
+    ctx.moveTo(x, topBase - 4)
+    ctx.bezierCurveTo(x + 4, H * 0.33, x - 3, H * 0.66, x + 2, botBase + 6)
+    ctx.lineTo(x + 9, botBase + 6)
+    ctx.bezierCurveTo(x + 4, H * 0.66, x + 11, H * 0.33, x + 7, topBase - 4)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  // Fine woven cotton cross-hatch threads (şile bezi dokusu)
+  ctx.fillStyle = "rgba(130, 108, 78, 0.11)"
+  for (let y = topBase; y < botBase; y += 4) {
+    ctx.fillRect(padX, y, W - padX * 2, 1)
+  }
+  ctx.fillStyle = "rgba(130, 108, 78, 0.09)"
+  for (let x = padX; x < W - padX; x += 5) {
+    ctx.fillRect(x, topBase, 1, botBase - topBase)
+  }
+
+  // Subtle top & bottom stitched linen hem lines
+  ctx.strokeStyle = "rgba(138, 112, 78, 0.42)"
+  ctx.lineWidth = 1.4
+  ctx.setLineDash([5, 4])
+  ctx.beginPath()
+  for (let x = padX + 8; x <= W - padX - 8; x += 12) {
+    if (x === padX + 8) ctx.moveTo(x, topY(x) + 7)
+    else ctx.lineTo(x, topY(x) + 7)
+  }
+  ctx.stroke()
+  ctx.beginPath()
+  for (let x = padX + 8; x <= W - padX - 8; x += 12) {
+    if (x === padX + 8) ctx.moveTo(x, botY(x) - 7)
+    else ctx.lineTo(x, botY(x) - 7)
+  }
+  ctx.stroke()
+  ctx.setLineDash([])
+
+  // 3. Handwritten exhibition typography with clear hierarchy
+  const titleText = "Dijital Mecrada İçerik Tasarımı"
+  const subText = "Dönem sonu sergimize hoş geldiniz"
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+
+  // Primary course title — guaranteed single line with generous horizontal breathing room
+  let titleSize = 54
+  ctx.font = `700 ${titleSize}px 'Caveat', 'Bradley Hand', 'Segoe Script', 'Apple Chancery', cursive`
+  while (ctx.measureText(titleText).width > W - padX * 2 - 56 && titleSize > 34) {
+    titleSize -= 2
+    ctx.font = `700 ${titleSize}px 'Caveat', 'Bradley Hand', 'Segoe Script', 'Apple Chancery', cursive`
+  }
+  ctx.fillStyle = "#231a14"
+  ctx.fillText(titleText, W / 2, H * 0.41)
+
+  // Delicate hand-drawn ink flourish between title and subtitle
+  ctx.strokeStyle = "rgba(116, 86, 54, 0.55)"
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(W * 0.34, H * 0.59)
+  ctx.quadraticCurveTo(W * 0.5, H * 0.56, W * 0.66, H * 0.59)
+  ctx.stroke()
+
+  // Secondary welcome line
+  ctx.font = "500 35px 'Caveat', 'Bradley Hand', 'Segoe Script', 'Apple Chancery', cursive"
+  ctx.fillStyle = "#4d3b2d"
+  ctx.fillText(subText, W / 2, H * 0.74)
+
+  ctx.restore()
+
+  // Crisp subtle 8-bit outline around cloth edge
+  traceCloth(0)
+  ctx.strokeStyle = "#3a2b20"
+  ctx.lineWidth = 1.8
+  ctx.stroke()
+
+  // 4 small brass hanging pins along the top edge
+  for (const px of pins) {
+    const py = topY(px) + 5
+    ctx.fillStyle = "#d9ad54"
+    ctx.strokeStyle = "#2b1d12"
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.arc(px, py, 3.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = "#fff5d2"
+    ctx.fillRect(px - 1.3, py - 1.5, 1.4, 1.4)
+  }
+
+  return canvas
+}
+
+function drawWelcomeBannerSlice(
+  ctx: CanvasRenderingContext2D,
+  banner: HTMLCanvasElement,
+  col: number,
+  row: number,
+) {
+  // Spans burgundy East-facing wall at col = 23, row = 13..18 (6 tiles total)
+  const totalTiles = 6
+  const tileIdx = 18 - row // 0 at bottom-left (r=18) -> 5 at top-right (r=13)
+  if (tileIdx < 0 || tileIdx >= totalTiles) return
+
+  const p0 = isoToScreen(col + 1, row + 1)
+  const p1 = isoToScreen(col + 1, row)
+  const topY = -WALL_H + 8
+  const botY = -WALL_H + 54
+
+  const tl = { x: p0.x, y: p0.y + topY }
+  const tr = { x: p1.x, y: p1.y + topY }
+  const bl = { x: p0.x, y: p0.y + botY }
+
+  const sliceW = banner.width / totalTiles
+  const sx = tileIdx * sliceW
+  const drawW = tileIdx < totalTiles - 1 ? sliceW + 1.5 : sliceW
+
+  ctx.save()
+  ctx.imageSmoothingEnabled = true
+  ctx.transform(
+    (tr.x - tl.x) / sliceW,
+    (tr.y - tl.y) / sliceW,
+    (bl.x - tl.x) / banner.height,
+    (bl.y - tl.y) / banner.height,
+    tl.x,
+    tl.y,
+  )
+  ctx.drawImage(banner, sx, 0, drawW, banner.height, 0, 0, drawW, banner.height)
+  ctx.restore()
+}
+
 function drawPaintingOnWall(
   ctx: CanvasRenderingContext2D,
   slot: PanelSlot,
@@ -1753,6 +1944,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const npcImgsRef = useRef<Record<string, HTMLImageElement>>({})
   const npcShadowsRef = useRef<Record<string, HTMLCanvasElement>>({})
   const npcsRef = useRef<NpcAgent[]>([])
+  const welcomeBannerRef = useRef<HTMLCanvasElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
@@ -2164,6 +2356,20 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     if (!texturesRef.current) {
       texturesRef.current = buildMuseumTextures()
     }
+    if (!welcomeBannerRef.current) {
+      welcomeBannerRef.current = buildWelcomeBannerCanvas()
+    }
+    if (typeof document !== "undefined" && document.fonts) {
+      Promise.all([
+        document.fonts.load("700 54px Caveat"),
+        document.fonts.load("500 35px Caveat"),
+        document.fonts.ready,
+      ])
+        .then(() => {
+          welcomeBannerRef.current = buildWelcomeBannerCanvas()
+        })
+        .catch(() => {})
+    }
     const textures = texturesRef.current
     let raf = 0
     let last = performance.now()
@@ -2474,6 +2680,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               Math.round(top.x - TILE_W / 2),
               Math.round(top.y - WALL_H),
             )
+            if (c === 23 && r >= 13 && r <= 18 && welcomeBannerRef.current) {
+              drawWelcomeBannerSlice(ctx, welcomeBannerRef.current, c, r)
+            }
             const wallPanels = panelsByWall.get(`${c},${r}`)
             if (wallPanels) {
               for (const slot of wallPanels) {
