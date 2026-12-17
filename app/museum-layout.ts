@@ -155,16 +155,15 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Side-by-side Ceremonial Flagpoles in the Center Atrium + Miniature Campus Model along the blue wall:
-  // Ticaret University emblem flag on the left (15, 14), Turkish Flag side-by-side in front-right (17, 13)
-  // Miniature Istanbul Ticaret University building model against the blue wall (11, 14)
+  // Side-by-side Ceremonial Flagpoles in the Center Atrium + Miniature Campus Model flush against the horizontal blue wall (row=9, col=11..13):
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-itu" },
     { col: 17, row: 13, kind: "flag-tr" },
-    { col: 11, row: 15, kind: "campus-model" },
+    { col: 12, row: 10, kind: "campus-model" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
-  grid[14][11] = "campus-pad"
+  grid[10][11] = "campus-pad"
+  grid[10][13] = "campus-pad"
 
   // 40 unobstructed exhibition panels (14 Medya + 13 Halkla + 13 Görsel)
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
@@ -179,8 +178,8 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     { wing: "medya", col: 0, row: 11, facing: "E" },
     { wing: "medya", col: 0, row: 14, facing: "E" },
     { wing: "medya", col: 2, row: 5, facing: "S" },
-    { wing: "medya", col: 12, row: 9, facing: "S" },
-    { wing: "medya", col: 14, row: 9, facing: "S" },
+    { wing: "medya", col: 10, row: 15, facing: "E" },
+    { wing: "medya", col: 10, row: 17, facing: "E" },
     { wing: "medya", col: 6, row: 13, facing: "S" },
     { wing: "medya", col: 8, row: 13, facing: "S" },
 
