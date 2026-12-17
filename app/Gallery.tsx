@@ -569,16 +569,16 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         else onExit()
         return
       }
-      if (selected) return
       if (
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"].includes(
           ev.key,
         )
       ) {
+        if (selected) setSelected(null)
         ev.preventDefault()
         keysRef.current.add(ev.key.toLowerCase())
       }
-      if ((ev.key === "Enter" || ev.key === " ") && nearby) {
+      if ((ev.key === "Enter" || ev.key === " ") && !selected && nearby) {
         ev.preventDefault()
         setSelected(nearby)
       }
@@ -1011,77 +1011,52 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       )}
 
       {selected && (
-        <div className="shade" onClick={() => setSelected(null)}>
+        <div className="shade galleryShade" onClick={() => setSelected(null)}>
           <div
-            className="drawer gallerySheet"
+            className="galleryModal"
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
             onClick={(ev) => ev.stopPropagation()}
           >
-            <div className="drawerTop">
-              <h2>{selected.show ? selected.show.title : `Proje ${selected.index + 1}`}</h2>
+            <div className="galleryModalTop">
+              <div>
+                <div className="meta">
+                  Proje {selected.index + 1} · {selected.show ? selected.show.genre : WINGS[selected.wing].label}
+                </div>
+                <h2>{selected.show ? selected.show.title : `Proje ${selected.index + 1}`}</h2>
+              </div>
               <button autoFocus aria-label="Kapat" onClick={() => setSelected(null)}>
                 <X />
               </button>
             </div>
             {selected.show ? (
               <>
-                <div className="galleryCard">
-                  <img src={urlFor(selected.show, 0)} alt={selected.show.title} />
-                  <div>
-                    <div className="meta">
-                      Proje {selected.index + 1} · {selected.show.genre} · {selected.show.episodes.length} bölüm
-                    </div>
-                    <small>{selected.show.dept}</small>
-                    <p>{selected.show.story}</p>
+                <div className="galleryVideoWrap">
+                  <video
+                    key={selected.show.id}
+                    src={urlFor(selected.show, 1)}
+                    poster={urlFor(selected.show, 0)}
+                    autoPlay
+                    playsInline
+                    controls
+                    loop
+                  />
+                </div>
+                <div className="galleryModalFooter">
+                  <small>{selected.show.dept}</small>
+                  <p>{selected.show.story}</p>
+                  <div className="galleryCrew">
+                    <Info size={14} /> <span>{selected.show.crew}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  className="primary wide"
-                  onClick={() => {
-                    const show = selected.show!
-                    setSelected(null)
-                    onWatch(show, 0)
-                  }}
-                >
-                  <Play size={17} fill="currentColor" /> 1. Bölümü İzle
-                </button>
-                {selected.show.episodes.length > 1 && (
-                  <div className="galleryEps">
-                    {selected.show.episodes.map((epName, idx) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        className="ep"
-                        onClick={() => {
-                          const show = selected.show!
-                          setSelected(null)
-                          onWatch(show, idx)
-                        }}
-                      >
-                        <span>{String(idx + 1).padStart(2, "0")}</span>
-                        {epName}
-                        <Play size={16} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <h3>
-                  <Info size={15} /> Künye
-                </h3>
-                <p>{selected.show.crew}</p>
               </>
             ) : (
-              <>
-                <div className="meta">
-                  Proje {selected.index + 1} · {WINGS[selected.wing].label}
-                </div>
+              <div className="galleryModalFooter">
                 <p>
-                  Bu sergi panosu hazır. Öğrenci teslimi onaylandığında dikey dizi afişi ve bölümleri burada otomatik olarak sergilenecek.
+                  Bu sergi panosu hazır. Öğrenci teslimi onaylandığında dikey eser burada doğrudan oynatılacak.
                 </p>
-              </>
+              </div>
             )}
           </div>
         </div>
