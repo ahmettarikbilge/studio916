@@ -166,6 +166,9 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
   let rKneeSum = 0
   let rKneeCnt = 0
 
+  const minSplit = Math.floor(w * 0.38)
+  const maxSplit = Math.ceil(w * 0.62)
+
   for (let y = Math.max(0, hipY - hipTuck); y < h; y++) {
     const runs: Run[] = []
     let x = 0
@@ -180,41 +183,47 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
     }
     rowRuns[y] = runs
 
-    // Filter out hanging hands/cuffs at the extreme outer edges near hip height
-    const legRuns =
-      y < Math.round(h * 0.67) && runs.length > 2
-        ? runs.filter((r) => !(r.x1 < w * 0.24 || r.x0 > w * 0.76))
-        : runs
-
-    if (legRuns.length >= 2) {
-      const sorted = [...legRuns].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0)).slice(0, 2)
-      sorted.sort((a, b) => a.x0 - b.x0)
-      const [L, R] = sorted
-      rowSplit[y] = Math.round((L.x1 + R.x0) / 2)
-      const lc = (L.x0 + L.x1) / 2
-      const rc = (R.x0 + R.x1) / 2
-      if (y >= Math.round(h * 0.58) && y <= Math.round(h * 0.70)) {
-        lHipSum += lc
-        lHipCnt++
-        rHipSum += rc
-        rHipCnt++
-      }
-      if (y >= Math.round(h * 0.72) && y <= Math.round(h * 0.82)) {
-        lKneeSum += lc
-        lKneeCnt++
-        rKneeSum += rc
-        rKneeCnt++
+    // Only accept a transparent gap between two runs that lies strictly inside the central leg band [38%..62%].
+    // This guarantees outer hand gaps near hip height NEVER hijack rowSplit and create horizontal slits!
+    if (y >= Math.round(h * 0.62) && y < Math.round(h * 0.95) && runs.length >= 2) {
+      for (let i = 0; i < runs.length - 1; i++) {
+        const L = runs[i]
+        const R = runs[i + 1]
+        if (L.x1 - L.x0 < 2 || R.x1 - R.x0 < 2) continue
+        const mid = Math.round((L.x1 + R.x0) / 2)
+        if (mid >= minSplit && mid <= maxSplit) {
+          rowSplit[y] = mid
+          const lc = (L.x0 + L.x1) / 2
+          const rc = (R.x0 + R.x1) / 2
+          if (y >= Math.round(h * 0.62) && y <= Math.round(h * 0.72)) {
+            lHipSum += lc
+            lHipCnt++
+            rHipSum += rc
+            rHipCnt++
+          }
+          if (y >= Math.round(h * 0.72) && y <= Math.round(h * 0.82)) {
+            lKneeSum += lc
+            lKneeCnt++
+            rKneeSum += rc
+            rKneeCnt++
+          }
+          break
+        }
       }
     }
   }
 
+  const validSplits = rowSplit.filter((v) => v >= 0)
   const leftKneeX = lKneeCnt > 0 ? lKneeSum / lKneeCnt : w * 0.37
   const rightKneeX = rKneeCnt > 0 ? rKneeSum / rKneeCnt : w * 0.63
   const leftHipX = lHipCnt > 0 ? lHipSum / lHipCnt : leftKneeX
   const rightHipX = rHipCnt > 0 ? rHipSum / rHipCnt : rightKneeX
-  const defaultSplit = Math.round((leftHipX + rightHipX) / 2)
+  const defaultSplit =
+    validSplits.length > 0
+      ? Math.round(validSplits.reduce((a, b) => a + b, 0) / validSplits.length)
+      : Math.round(w * 0.5)
 
-  // Fill any merged hip/skirt rows with nearest known split (bottom-up)
+  // Fill any merged hip/skirt rows with nearest valid central leg split (bottom-up)
   let lastValid = defaultSplit
   for (let y = h - 1; y >= Math.max(0, hipY - hipTuck); y--) {
     if (rowSplit[y] >= 0) lastValid = rowSplit[y]
@@ -243,7 +252,7 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
     const split = rowSplit[y] >= 0 ? rowSplit[y] : defaultSplit
     const runs = rowRuns[y] ?? []
     const isOuterHandX = (x: number) => {
-      if (y >= Math.round(h * 0.67) || runs.length <= 2) return false
+      if (y >= Math.round(h * 0.67) || runs.length < 2) return false
       for (const r of runs) {
         if (x >= r.x0 && x <= r.x1) {
           return r.x1 < w * 0.24 || r.x0 > w * 0.76
