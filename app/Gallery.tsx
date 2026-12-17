@@ -172,94 +172,82 @@ function drawFlagpole(
   time: number,
 ) {
   const c = isoToScreen(col + 0.5, row + 0.5)
-  const poleH = 92
-  const fw = 48
-  const fh = 30
-  const phase = kind === "flag-tr" ? 0 : 1.4
-  const waveTip = Math.sin(time * 3.4 + 4.5 + phase) * 2.4
+  const poleH = 132
+  const fw = 68
+  const fh = 42
+  const phase = kind === "flag-tr" ? 0 : 1.5
+  const waveTip = Math.sin(time * 3.2 + 4.5 + phase) * 3.0
 
-  // Real projected pole + flag shadow onto the stone floor (instead of a round oval)
+  // Real projected angled pole + waving flag shadow onto the stone floor (no pedestal)
   ctx.save()
-  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
+  ctx.fillStyle = "rgba(10, 13, 22, 0.2)"
   ctx.strokeStyle = "rgba(10, 13, 22, 0.24)"
   ctx.lineWidth = 3
-  // Pedestal cast shadow
+  const tipX = c.x + 54
+  const tipY = c.y + 26
   ctx.beginPath()
-  ctx.moveTo(c.x - 12, c.y)
-  ctx.lineTo(c.x + 12, c.y)
-  ctx.lineTo(c.x + 19, c.y + 7)
-  ctx.lineTo(c.x - 5, c.y + 7)
-  ctx.closePath()
-  ctx.fill()
-  // Angled pole shadow + fluttering flag shadow
-  const tipX = c.x + 36
-  const tipY = c.y + 18
-  ctx.beginPath()
-  ctx.moveTo(c.x + 2, c.y + 2)
+  ctx.moveTo(c.x + 1, c.y)
   ctx.lineTo(tipX, tipY)
   ctx.stroke()
   ctx.beginPath()
-  ctx.moveTo(tipX - 8, tipY - 4)
-  ctx.lineTo(tipX + 12, tipY - 2 + waveTip * 0.4)
-  ctx.lineTo(tipX + 18, tipY + 6 + waveTip * 0.4)
-  ctx.lineTo(tipX - 2, tipY + 4)
+  ctx.moveTo(tipX - 14, tipY - 7)
+  ctx.lineTo(tipX + 18, tipY - 3 + waveTip * 0.45)
+  ctx.lineTo(tipX + 26, tipY + 10 + waveTip * 0.45)
+  ctx.lineTo(tipX - 6, tipY + 6)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
 
-  // Classical marble pedestal
-  ctx.fillStyle = "#d8ccb8"
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.6
-  ctx.beginPath()
-  ctx.moveTo(c.x, c.y - 9)
-  ctx.lineTo(c.x + 13, c.y - 1)
-  ctx.lineTo(c.x, c.y + 7)
-  ctx.lineTo(c.x - 13, c.y - 1)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-
-  ctx.fillStyle = "#b8ab95"
-  ctx.fillRect(c.x - 6, c.y - 14, 12, 11)
-  ctx.strokeRect(c.x - 6, c.y - 14, 12, 11)
-
-  // Brass pole & finial sphere
-  ctx.fillStyle = "#d9dce3"
-  ctx.fillRect(c.x - 2, c.y - poleH, 4, poleH - 12)
+  // Small metallic floor socket directly flush with the stone floor (no raised pedestal)
+  ctx.fillStyle = "#5d6472"
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 1.2
-  ctx.strokeRect(c.x - 2, c.y - poleH, 4, poleH - 12)
+  ctx.fillRect(c.x - 4, c.y - 3, 8, 4)
+  ctx.strokeRect(c.x - 4, c.y - 3, 8, 4)
 
+  // Tall pixel-shaded steel/brass pole directly from the floor
+  ctx.fillStyle = "#c8cdd6"
+  ctx.fillRect(c.x - 2.5, c.y - poleH, 5, poleH - 1)
+  ctx.fillStyle = "#eef1f6"
+  ctx.fillRect(c.x - 1.5, c.y - poleH, 1.5, poleH - 1)
+  ctx.fillStyle = "#8a919e"
+  ctx.fillRect(c.x + 1, c.y - poleH, 1.5, poleH - 1)
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.3
+  ctx.strokeRect(c.x - 2.5, c.y - poleH, 5, poleH - 1)
+
+  // Golden finial sphere at top
   ctx.fillStyle = "#f2cb6e"
   ctx.beginPath()
-  ctx.arc(c.x, c.y - poleH - 2, 4, 0, Math.PI * 2)
+  ctx.arc(c.x, c.y - poleH - 3, 4.8, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
+  ctx.fillStyle = "#fff3c4"
+  ctx.fillRect(c.x - 2, c.y - poleH - 5, 2, 2)
 
-  // Waving flag geometry in smooth vertical wave slices
-  const fx = c.x + 2
+  // Pixel-textured waving flag cloth (matches wall/floor HD pixel dithering!)
+  const fx = c.x + 2.5
   const fy = c.y - poleH + 3
-  const slices = 12
+  const slices = 17
   const sw = fw / slices
+  const waveY = (u: number) => Math.sin(time * 3.2 + u * 4.6 + phase) * 3.0 * u
 
-  const waveY = (u: number) => Math.sin(time * 3.4 + u * 4.5 + phase) * 2.4 * u
-
-  // Draw flag cloth strips with gentle lighting ripple
   for (let i = 0; i < slices; i++) {
     const u0 = i / slices
     const u1 = (i + 1) / slices
-    const x0 = fx + i * sw
-    const x1 = x0 + sw + 0.6
+    const x0 = Math.round(fx + i * sw)
+    const x1 = Math.round(fx + (i + 1) * sw) + 0.6
     const y0 = fy + waveY(u0)
     const y1 = fy + waveY(u1)
-    const shade = Math.cos(time * 3.4 + u0 * 4.5 + phase) * 13
+    const shade = Math.cos(time * 3.2 + u0 * 4.6 + phase) * 16
 
     if (kind === "flag-tr") {
-      ctx.fillStyle = `rgb(${Math.min(255, 227 + shade)}, ${Math.max(0, 10 + shade * 0.3)}, ${Math.max(0, 23 + shade * 0.3)})`
+      const r = Math.max(0, Math.min(255, Math.round(224 + shade)))
+      const g = Math.max(0, Math.min(255, Math.round(14 + shade * 0.25)))
+      const b = Math.max(0, Math.min(255, Math.round(24 + shade * 0.25)))
+      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`
     } else {
-      // Crisp white ceremonial flag for official İstanbul Ticaret Üniversitesi logo
-      const v = Math.max(225, Math.min(255, Math.round(248 + shade * 0.7)))
+      const v = Math.max(216, Math.min(255, Math.round(244 + shade * 0.85)))
       ctx.fillStyle = `rgb(${v}, ${v}, ${Math.min(255, v + 3)})`
     }
 
@@ -270,36 +258,46 @@ function drawFlagpole(
     ctx.lineTo(x0, y0 + fh)
     ctx.closePath()
     ctx.fill()
+
+    // Subtle pixel-weave dithering dots on cloth to match museum pixel texture
+    ctx.fillStyle = kind === "flag-tr" ? "rgba(20, 8, 12, 0.14)" : "rgba(18, 28, 48, 0.08)"
+    for (let py = 2; py < fh - 2; py += 4) {
+      if ((i + (py >> 2)) % 2 === 0) {
+        ctx.fillRect(x0 + 1, Math.round(y0 + py), 2, 2)
+      }
+    }
   }
 
   // Flag emblems
   if (kind === "flag-tr") {
     const wy = waveY(0.42)
-    const cx = fx + 17
+    const cx = fx + 24
     const cy = fy + fh / 2 + wy
     ctx.fillStyle = "#ffffff"
     ctx.beginPath()
-    ctx.arc(cx, cy, 6.6, 0, Math.PI * 2)
+    ctx.arc(cx, cy, 9.2, 0, Math.PI * 2)
     ctx.fill()
-    ctx.fillStyle = "#e30a17"
+    ctx.fillStyle = "#e00e18"
     ctx.beginPath()
-    ctx.arc(cx + 2.2, cy, 5.2, 0, Math.PI * 2)
+    ctx.arc(cx + 3.1, cy, 7.3, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = "#ffffff"
-    drawStar(ctx, cx + 9.4, cy, 3.5, 1.45)
+    drawStar(ctx, cx + 13.4, cy, 4.8, 2.0)
   } else {
-    // Official İstanbul Ticaret Üniversitesi emblem mark ONLY (no text) centered cleanly on white flag
     const wy = waveY(0.5)
     if (ticaretLogo && ticaretLogo.complete && ticaretLogo.naturalWidth > 0) {
-      const mh = fh - 8
+      const prevSmooth = ctx.imageSmoothingEnabled
+      ctx.imageSmoothingEnabled = false
+      const mh = fh - 10
       const mw = mh * (ticaretLogo.naturalWidth / ticaretLogo.naturalHeight)
-      ctx.drawImage(ticaretLogo, fx + (fw - mw) / 2, fy + 4 + wy * 0.65, mw, mh)
+      ctx.drawImage(ticaretLogo, Math.round(fx + (fw - mw) / 2), Math.round(fy + 5 + wy * 0.65), Math.round(mw), Math.round(mh))
+      ctx.imageSmoothingEnabled = prevSmooth
     }
   }
 
-  // Flag border outline
+  // Crisp 8-bit dark outline around flag
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.4
+  ctx.lineWidth = 1.6
   ctx.beginPath()
   ctx.moveTo(fx, fy)
   for (let i = 1; i <= slices; i++) {
@@ -312,6 +310,34 @@ function drawFlagpole(
   }
   ctx.closePath()
   ctx.stroke()
+}
+
+function drawCampusModel(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  row: number,
+  modelImg: HTMLImageElement | null,
+  modelShadow: HTMLCanvasElement | null,
+) {
+  const c = isoToScreen(col + 0.5, row + 0.2)
+  if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
+
+  const w = 156
+  const h = w * (modelImg.naturalHeight / modelImg.naturalWidth)
+
+  if (modelShadow) {
+    ctx.save()
+    ctx.translate(c.x + 8, c.y + 4)
+    ctx.globalAlpha = 0.24
+    ctx.transform(1, 0, 0.45, 0.28, 0, 0)
+    ctx.drawImage(modelShadow, -w / 2, -h + 12, w, h)
+    ctx.restore()
+  }
+
+  const prevSmooth = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(modelImg, Math.round(c.x - w / 2), Math.round(c.y - h + 16), Math.round(w), Math.round(h))
+  ctx.imageSmoothingEnabled = prevSmooth
 }
 
 function drawFloorWallShadow(
@@ -485,6 +511,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const frontShadowRef = useRef<HTMLCanvasElement | null>(null)
   const backShadowRef = useRef<HTMLCanvasElement | null>(null)
   const ticaretLogoRef = useRef<HTMLImageElement | null>(null)
+  const campusImgRef = useRef<HTMLImageElement | null>(null)
+  const campusShadowRef = useRef<HTMLCanvasElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
@@ -515,6 +543,14 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       const logo = new Image()
       logo.src = "/ticaret-mark.png"
       ticaretLogoRef.current = logo
+    }
+    if (!campusImgRef.current) {
+      const cm = new Image()
+      cm.onload = () => {
+        campusShadowRef.current = makeSilhouette(cm)
+      }
+      cm.src = "/campus-model.png"
+      campusImgRef.current = cm
     }
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -791,6 +827,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             }
           } else if (kind === "flag-tr" || kind === "flag-itu") {
             drawFlagpole(ctx, c, r, kind, ticaretLogoRef.current, t)
+          } else if (kind === "campus-model") {
+            drawCampusModel(ctx, c, r, campusImgRef.current, campusShadowRef.current)
           }
         }
 
@@ -895,7 +933,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     }
   }
 
-  const filledCount = useMemo(() => map.slots.filter((s) => s.show).length, [map])
   const wingInfo = WINGS[activeWing]
 
   return (
@@ -911,10 +948,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       <div className="galleryTop">
         <div className="galleryBrand">
           <span className="brand">
-            STÜDYO <b>916</b>
+            STUDIO <b>916</b>
           </span>
           <span className="galleryWingTag" style={{ borderColor: wingInfo.accent }}>
-            <Sparkles size={13} /> {wingInfo.label} · {filledCount}/40 proje
+            <Sparkles size={13} /> {wingInfo.label}
           </span>
         </div>
         <div className="galleryControls">

@@ -9,7 +9,7 @@ import {departments,urlFor,type Show,type Data} from './model'
 import stories from './stories.json'
 const examples:Show[]=stories.map((row,i)=>{
  const [title,genre,dept,story,lines]=row as [string,string,string,string,string[][]]
- return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STÜDYO 916 · Örnek yapım',term:'Tanıtım seçkisi'}
+ return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 916 · Örnek yapım',term:'Tanıtım seçkisi'}
 })
 const empty:Data={admin:false,items:[],mine:[],account:''}
 const navigation=[['Keşfet',Compass],['Sergi',Landmark],['Diziler',Clapperboard],['Panel',UserRound]] as const
@@ -17,7 +17,7 @@ type LeavingSlide={key:string;poster:string;title:string;meta:string;story:strin
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
 function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,JSON.stringify(value))}catch{}}
 const time=(t:number)=> Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
-function Brand(){return <span className="brand">STÜDYO <b>916</b></span>}
+function Brand(){return <span className="brand">STUDIO <b>916</b></span>}
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)

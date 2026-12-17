@@ -83,7 +83,7 @@ export const WINGS: Record<WingId, WingTheme> = {
   },
 }
 
-export type TileKind = "floor" | "wall" | "flag-tr" | "flag-itu"
+export type TileKind = "floor" | "wall" | "flag-tr" | "flag-itu" | "campus-model" | "campus-pad"
 
 export type PanelSlot = {
   index: number
@@ -100,7 +100,7 @@ export type MuseumMap = {
   grid: TileKind[][]
   wingGrid: WingId[][]
   slots: PanelSlot[]
-  decor: { col: number; row: number; kind: "flag-tr" | "flag-itu" }[]
+  decor: { col: number; row: number; kind: "flag-tr" | "flag-itu" | "campus-model" }[]
 }
 
 function wingAt(col: number, row: number): WingId {
@@ -155,13 +155,16 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Side-by-side Ceremonial Flagpoles in the Center Atrium:
+  // Side-by-side Ceremonial Flagpoles in the Center Atrium + Miniature Campus Model along the blue wall:
   // Ticaret University emblem flag on the left (15, 14), Turkish Flag side-by-side in front-right (17, 13)
+  // Miniature Istanbul Ticaret University building model against the blue wall (11, 14)
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-itu" },
     { col: 17, row: 13, kind: "flag-tr" },
+    { col: 11, row: 15, kind: "campus-model" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
+  grid[14][11] = "campus-pad"
 
   // 40 unobstructed exhibition panels (14 Medya + 13 Halkla + 13 Görsel)
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
