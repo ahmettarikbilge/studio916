@@ -795,6 +795,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           p.col = next.col
           p.row = next.row
           p.path.shift()
+          if (p.path.length > 0 || dist > 0.001) {
+            walking = true
+          }
           if (p.path.length === 0 && p.pendingSlot) {
             const arrived = p.pendingSlot
             p.pendingSlot = null
@@ -809,25 +812,28 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       }
 
       const moved = Math.hypot(p.col - prevCol, p.row - prevRow)
-      if (walking && moved > 0.0005) {
+      const isMoving = walking || p.path.length > 0
+      if (isMoving && moved > 0.0005) {
         p.dist += moved
+        p.idleTime = 0
+      } else if (isMoving) {
         p.idleTime = 0
       } else {
         p.idleTime += dt
       }
 
-      // Determine grounded pose: natural bent-knee smaller-step walk, idle standing, or thinking in front of wall
+      // Determine grounded pose: natural bent-knee smaller-step walk, idle standing, or thinking only when stopped
       let pose: AvatarPose = "idle"
       const walkPhase = p.dist * Math.PI * 3.1
-      if (walking && moved > 0.0005) {
-        pose = "walk"
-      } else {
+      if (isMoving) {
+        pose = moved > 0.0005 || p.path.length > 0 ? "walk" : "idle"
+      } else if (p.idleTime > 0.45) {
         const pc = Math.max(0, Math.min(COLS - 1, Math.floor(p.col)))
         const pr = Math.max(0, Math.min(ROWS - 1, Math.floor(p.row)))
         const wallNorth = pr > 0 && map.grid[pr - 1]?.[pc] === "wall"
         const wallWest = pc > 0 && map.grid[pr]?.[pc - 1] === "wall"
         if (wallNorth || wallWest) {
-          // Turn naturally toward the wall / artwork and enter thinking pose
+          // Turn naturally toward the wall / artwork and enter thinking pose only after stopping
           p.facing = wallNorth ? "ne" : "nw"
           pose = "think"
         } else if (p.idleTime > 2.2) {
