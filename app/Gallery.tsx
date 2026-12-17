@@ -6,6 +6,7 @@ import {
   COLS,
   ROWS,
   SPAWN,
+  TILE_W,
   WALL_H,
   WINGS,
   buildMuseumMap,
@@ -15,6 +16,7 @@ import {
   type PanelSlot,
   type WingId,
 } from "./museum-layout"
+import { buildMuseumTextures, type MuseumTexturePack } from "./museum-textures"
 
 type GalleryProps = {
   shows: Show[]
@@ -85,185 +87,35 @@ function drawAvatarSprite(
   ctx.restore()
 }
 
-function drawWallBlock(
+function drawFloorWallShadow(
   ctx: CanvasRenderingContext2D,
   col: number,
   row: number,
-  theme: (typeof WINGS)[WingId],
+  wallNorth: boolean,
+  wallWest: boolean,
 ) {
+  if (!wallNorth && !wallWest) return
   const top = isoToScreen(col, row)
   const right = isoToScreen(col + 1, row)
-  const bottom = isoToScreen(col + 1, row + 1)
   const left = isoToScreen(col, row + 1)
-
-  // Top cap
-  ctx.fillStyle = theme.wallTop
-  ctx.beginPath()
-  ctx.moveTo(top.x, top.y - WALL_H)
-  ctx.lineTo(right.x, right.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y - WALL_H)
-  ctx.lineTo(left.x, left.y - WALL_H)
-  ctx.closePath()
-  ctx.fill()
-
-  // Front-left face ('S')
-  ctx.fillStyle = theme.wallFront
-  ctx.beginPath()
-  ctx.moveTo(left.x, left.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y)
-  ctx.lineTo(left.x, left.y)
-  ctx.closePath()
-  ctx.fill()
-
-  // Front-right face ('E')
-  ctx.fillStyle = theme.wallSide
-  ctx.beginPath()
-  ctx.moveTo(right.x, right.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y)
-  ctx.lineTo(right.x, right.y)
-  ctx.closePath()
-  ctx.fill()
-
-  // British Museum wainscoting (darker lower panel band)
-  ctx.fillStyle = "rgba(12, 14, 20, 0.24)"
-  ctx.beginPath()
-  ctx.moveTo(left.x, left.y - 11)
-  ctx.lineTo(bottom.x, bottom.y - 11)
-  ctx.lineTo(bottom.x, bottom.y)
-  ctx.lineTo(left.x, left.y)
-  ctx.closePath()
-  ctx.fill()
-
-  ctx.beginPath()
-  ctx.moveTo(right.x, right.y - 11)
-  ctx.lineTo(bottom.x, bottom.y - 11)
-  ctx.lineTo(bottom.x, bottom.y)
-  ctx.lineTo(right.x, right.y)
-  ctx.closePath()
-  ctx.fill()
-
-  // Gold crown molding + dado rail
-  ctx.strokeStyle = theme.trim
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(left.x, left.y - WALL_H + 4)
-  ctx.lineTo(bottom.x, bottom.y - WALL_H + 4)
-  ctx.lineTo(right.x, right.y - WALL_H + 4)
-  ctx.stroke()
-
-  // Crisp 8-bit dark pixel outlines
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.6
-  ctx.beginPath()
-  ctx.moveTo(top.x, top.y - WALL_H)
-  ctx.lineTo(right.x, right.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y - WALL_H)
-  ctx.lineTo(left.x, left.y - WALL_H)
-  ctx.closePath()
-  ctx.stroke()
-
-  ctx.beginPath()
-  ctx.moveTo(left.x, left.y - WALL_H)
-  ctx.lineTo(left.x, left.y)
-  ctx.lineTo(bottom.x, bottom.y)
-  ctx.lineTo(right.x, right.y)
-  ctx.lineTo(right.x, right.y - WALL_H)
-  ctx.moveTo(bottom.x, bottom.y - WALL_H)
-  ctx.lineTo(bottom.x, bottom.y)
-  ctx.stroke()
-}
-
-function drawPillar(ctx: CanvasRenderingContext2D, col: number, row: number) {
-  const c = isoToScreen(col + 0.5, row + 0.5)
-  const h = WALL_H - 2
-
-  // Base pedestal with 8-bit outline
-  ctx.fillStyle = "#b8ab95"
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.6
-  ctx.beginPath()
-  ctx.moveTo(c.x, c.y - 11)
-  ctx.lineTo(c.x + 15, c.y - 2)
-  ctx.lineTo(c.x, c.y + 7)
-  ctx.lineTo(c.x - 15, c.y - 2)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-
-  // Fluted classical shaft
-  ctx.fillStyle = "#ded3bf"
-  ctx.fillRect(c.x - 9, c.y - h, 18, h - 2)
-  ctx.fillStyle = "#c4b69e"
-  ctx.fillRect(c.x + 1, c.y - h, 8, h - 2)
-  ctx.fillStyle = "#f2eadb"
-  ctx.fillRect(c.x - 6, c.y - h + 4, 2, h - 10)
-  ctx.fillRect(c.x - 1, c.y - h + 4, 2, h - 10)
-  ctx.strokeRect(c.x - 9, c.y - h, 18, h - 2)
-
-  // Capital
-  ctx.fillStyle = "#e8dcc6"
-  ctx.fillRect(c.x - 12, c.y - h - 6, 24, 7)
-  ctx.strokeRect(c.x - 12, c.y - h - 6, 24, 7)
-}
-
-function drawBench(ctx: CanvasRenderingContext2D, col: number, row: number) {
-  const c = isoToScreen(col + 0.5, row + 0.5)
-  ctx.fillStyle = "rgba(12,14,20,0.34)"
-  ctx.fillRect(c.x - 16, c.y - 2, 32, 8)
-
-  ctx.fillStyle = "#5a3d28"
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.6
-  ctx.fillRect(c.x - 13, c.y - 7, 5, 9)
-  ctx.strokeRect(c.x - 13, c.y - 7, 5, 9)
-  ctx.fillRect(c.x + 8, c.y - 7, 5, 9)
-  ctx.strokeRect(c.x + 8, c.y - 7, 5, 9)
-
-  // Burgundy velvet cushion
-  ctx.fillStyle = "#7a2c32"
-  ctx.beginPath()
-  ctx.moveTo(c.x, c.y - 18)
-  ctx.lineTo(c.x + 18, c.y - 7)
-  ctx.lineTo(c.x, c.y + 4)
-  ctx.lineTo(c.x - 18, c.y - 7)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
-
-  ctx.fillStyle = "#963941"
-  ctx.fillRect(c.x - 6, c.y - 10, 12, 4)
-}
-
-function drawPlant(ctx: CanvasRenderingContext2D, col: number, row: number) {
-  const c = isoToScreen(col + 0.5, row + 0.5)
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.6
-
-  // Stone planter
-  ctx.fillStyle = "#a89882"
-  ctx.fillRect(c.x - 9, c.y - 12, 18, 12)
-  ctx.strokeRect(c.x - 9, c.y - 12, 18, 12)
-  ctx.fillStyle = "#c7b9a4"
-  ctx.fillRect(c.x - 11, c.y - 16, 22, 5)
-  ctx.strokeRect(c.x - 11, c.y - 16, 22, 5)
-
-  // Chunky pixel laurel leaves with black outline
-  const blobs = [
-    [-7, -23, 6, "#2d5c43"],
-    [6, -22, 6, "#234a35"],
-    [0, -29, 7, "#3a7354"],
-    [-3, -35, 5, "#4d916b"],
-    [4, -32, 5, "#33694c"],
-  ] as const
-  for (const [dx, dy, r, color] of blobs) {
-    ctx.fillStyle = OUTLINE
-    ctx.fillRect(c.x + dx - r - 1.5, c.y + dy - r - 1.5, r * 2 + 3, r * 2 + 3)
+  ctx.fillStyle = "rgba(12, 14, 22, 0.22)"
+  if (wallNorth) {
+    ctx.beginPath()
+    ctx.moveTo(top.x, top.y)
+    ctx.lineTo(right.x, right.y)
+    ctx.lineTo(right.x - 6, right.y + 4)
+    ctx.lineTo(top.x - 6, top.y + 4)
+    ctx.closePath()
+    ctx.fill()
   }
-  for (const [dx, dy, r, color] of blobs) {
-    ctx.fillStyle = color
-    ctx.fillRect(c.x + dx - r, c.y + dy - r, r * 2, r * 2)
+  if (wallWest) {
+    ctx.beginPath()
+    ctx.moveTo(top.x, top.y)
+    ctx.lineTo(left.x, left.y)
+    ctx.lineTo(left.x + 6, left.y + 4)
+    ctx.lineTo(top.x + 6, top.y + 4)
+    ctx.closePath()
+    ctx.fill()
   }
 }
 
@@ -398,6 +250,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const hitBoxesRef = useRef<HitBox[]>([])
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const avatarRef = useRef<HTMLImageElement | null>(null)
+  const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
   const [zoom, setZoom] = useState(1.05)
@@ -458,6 +311,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
+    if (!texturesRef.current) {
+      texturesRef.current = buildMuseumTextures()
+    }
+    const textures = texturesRef.current
     let raf = 0
     let last = performance.now()
     let wingTick = 0
@@ -590,28 +447,23 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       ctx.scale(zoom, zoom)
       ctx.translate(-cameraRef.current.x, -cameraRef.current.y)
 
-      // Floor tiles with crisp pixel grout lines
+      // Pixel-textured museum floor tiles matching avatar pixel density
+      ctx.imageSmoothingEnabled = false
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (map.grid[r][c] === "wall") continue
-          const theme = WINGS[map.wingGrid[r][c]]
+          const wing = map.wingGrid[r][c]
+          const variants = textures.floors[wing]
+          const sprite = variants[(c * 7 + r * 13) % variants.length]
           const top = isoToScreen(c, r)
-          const right = isoToScreen(c + 1, r)
-          const bottom = isoToScreen(c + 1, r + 1)
-          const left = isoToScreen(c, r + 1)
-
-          ctx.fillStyle = (c + r) % 2 === 0 ? theme.floorA : theme.floorB
-          ctx.beginPath()
-          ctx.moveTo(top.x, top.y)
-          ctx.lineTo(right.x, right.y)
-          ctx.lineTo(bottom.x, bottom.y)
-          ctx.lineTo(left.x, left.y)
-          ctx.closePath()
-          ctx.fill()
-
-          ctx.strokeStyle = "rgba(20, 22, 28, 0.14)"
-          ctx.lineWidth = 1
-          ctx.stroke()
+          ctx.drawImage(sprite, Math.round(top.x - TILE_W / 2), Math.round(top.y))
+          drawFloorWallShadow(
+            ctx,
+            c,
+            r,
+            r > 0 && map.grid[r - 1][c] === "wall",
+            c > 0 && map.grid[r][c - 1] === "wall",
+          )
         }
       }
 
@@ -657,7 +509,13 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           if (c < 0 || c >= COLS) continue
           const kind = map.grid[r][c]
           if (kind === "wall") {
-            drawWallBlock(ctx, c, r, WINGS[map.wingGrid[r][c]])
+            const top = isoToScreen(c, r)
+            ctx.imageSmoothingEnabled = false
+            ctx.drawImage(
+              textures.walls[map.wingGrid[r][c]],
+              Math.round(top.x - TILE_W / 2),
+              Math.round(top.y - WALL_H),
+            )
             const wallPanels = panelsByWall.get(`${c},${r}`)
             if (wallPanels) {
               for (const slot of wallPanels) {
@@ -667,12 +525,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
                 hitBoxes.push(hb)
               }
             }
-          } else if (kind === "pillar") {
-            drawPillar(ctx, c, r)
-          } else if (kind === "bench") {
-            drawBench(ctx, c, r)
-          } else if (kind === "plant") {
-            drawPlant(ctx, c, r)
           }
         }
 

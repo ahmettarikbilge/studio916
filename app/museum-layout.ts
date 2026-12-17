@@ -142,22 +142,8 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 3; c <= 9; c++) setWall(c, 17, "gorsel")
   for (let c = 15; c <= 21; c++) setWall(c, 16, "gorsel")
 
-  // Classical British Museum decor: atrium pillars, benches, potted laurel plants
-  const decor: MuseumMap["decor"] = [
-    { col: 10, row: 9, kind: "pillar" },
-    { col: 15, row: 9, kind: "pillar" },
-    { col: 10, row: 14, kind: "pillar" },
-    { col: 15, row: 14, kind: "pillar" },
-    { col: 12, row: 13, kind: "bench" },
-    { col: 13, row: 13, kind: "bench" },
-    { col: 12, row: 9, kind: "bench" },
-    { col: 13, row: 9, kind: "bench" },
-    { col: 2, row: 11, kind: "plant" },
-    { col: 23, row: 11, kind: "plant" },
-    { col: 12, row: 20, kind: "plant" },
-    { col: 23, row: 19, kind: "plant" },
-  ]
-  for (const d of decor) grid[d.row][d.col] = d.kind
+  // Keep floor completely open for now (only walls and exhibition partitions)
+  const decor: MuseumMap["decor"] = []
 
   // Define all 40 exhibition panel slots (14 Medya + 13 Halkla + 13 Görsel)
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
