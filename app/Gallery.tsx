@@ -438,41 +438,88 @@ function drawCampusModel(
   ctx: CanvasRenderingContext2D,
   col: number,
   row: number,
-  modelImg: HTMLImageElement | null,
+  _modelImg: HTMLImageElement | null,
   _modelShadow: HTMLCanvasElement | null,
 ) {
-  // Compact 3x2 isometric rectangular display table in the North Plaza (tiles col-2..col, row-1..row)
-  const inset = 0.12
+  // True 3D isometric Miniatürk-style architectural scale model of İstanbul Ticaret Üniversitesi Sütlüce Kampüsü
+  // Built directly in museum (col, row, z) coordinates on a compact 3x2 walnut display table (col-2..col, row-1..row)
+  const inset = 0.1
   const c0 = col - 2 + inset
   const c1 = col + 1 - inset
   const r0 = row - 1 + inset
   const r1 = row + 1 - inset
+
+  const tableH = 22
+  const rimH = 8
+  const p3 = (c: number, r: number, z = 0) => {
+    const s = isoToScreen(c, r)
+    return { x: s.x, y: s.y - tableH - z }
+  }
 
   const fN = isoToScreen(c0, r0)
   const fE = isoToScreen(c1, r0)
   const fS = isoToScreen(c1, r1)
   const fW = isoToScreen(c0, r1)
 
-  const tableH = 22
-  const rimH = 7
-  const tN = { x: fN.x, y: fN.y - tableH }
-  const tE = { x: fE.x, y: fE.y - tableH }
-  const tS = { x: fS.x, y: fS.y - tableH }
-  const tW = { x: fW.x, y: fW.y - tableH }
+  const tN = p3(c0, r0, 0)
+  const tE = p3(c1, r0, 0)
+  const tS = p3(c1, r1, 0)
+  const tW = p3(c0, r1, 0)
 
-  // 1. Cast floor shadow under the compact museum table
-  ctx.save()
-  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
-  ctx.beginPath()
-  ctx.moveTo(fN.x + 6, fN.y + 3)
-  ctx.lineTo(fE.x + 10, fE.y + 5)
-  ctx.lineTo(fS.x + 8, fS.y + 5)
-  ctx.lineTo(fW.x + 5, fW.y + 3)
-  ctx.closePath()
-  ctx.fill()
-  ctx.restore()
+  const poly = (pts: { x: number; y: number }[], fill: string, stroke?: string, lw = 1) => {
+    ctx.beginPath()
+    ctx.moveTo(pts[0].x, pts[0].y)
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y)
+    ctx.closePath()
+    ctx.fillStyle = fill
+    ctx.fill()
+    if (stroke) {
+      ctx.strokeStyle = stroke
+      ctx.lineWidth = lw
+      ctx.stroke()
+    }
+  }
 
-  // 2. Four pixel-shaded walnut wooden legs grounded exactly on the 4 floor corners
+  const drawBox = (
+    bc0: number,
+    bc1: number,
+    br0: number,
+    br1: number,
+    z0: number,
+    z1: number,
+    topCol: string,
+    frontCol: string,
+    sideCol: string,
+    outline = OUTLINE,
+    lw = 1,
+  ) => {
+    const bSW = p3(bc0, br1, z0)
+    const bSE = p3(bc1, br1, z0)
+    const bNE = p3(bc1, br0, z0)
+    const tNW = p3(bc0, br0, z1)
+    const tNE = p3(bc1, br0, z1)
+    const tSE = p3(bc1, br1, z1)
+    const tSW = p3(bc0, br1, z1)
+    // Front face (r = br1, facing down-left)
+    poly([tSW, tSE, bSE, bSW], frontCol, outline, lw)
+    // Side face (c = bc1, facing down-right)
+    poly([tSE, tNE, bNE, bSE], sideCol, outline, lw)
+    // Top roof face
+    poly([tNW, tNE, tSE, tSW], topCol, outline, lw)
+  }
+
+  // 1. Cast floor shadow under the walnut museum table
+  poly(
+    [
+      { x: fN.x + 6, y: fN.y + 3 },
+      { x: fE.x + 11, y: fE.y + 5 },
+      { x: fS.x + 9, y: fS.y + 5 },
+      { x: fW.x + 5, y: fW.y + 3 },
+    ],
+    "rgba(10, 13, 22, 0.24)",
+  )
+
+  // 2. Four pixel-shaded walnut legs grounded on the exact 4 isometric floor corners
   const drawLeg = (px: number, py: number, dark = false) => {
     const lw = 6
     const lh = tableH - rimH + 2
@@ -488,82 +535,258 @@ function drawCampusModel(
     ctx.lineWidth = 1.1
     ctx.strokeRect(x, y, lw, lh)
   }
-
   drawLeg(fN.x, fN.y + 2, true)
   drawLeg(fW.x + 4, fW.y - 1)
   drawLeg(fE.x - 4, fE.y - 1)
   drawLeg(fS.x, fS.y - 2)
 
-  // 3. Wooden tabletop apron (left-front and right-front faces)
-  ctx.fillStyle = "#6c4529"
+  // 3. Walnut tabletop apron + tiny golden brass museum plaque on front apron
+  poly(
+    [tW, tS, { x: tS.x, y: tS.y + rimH }, { x: tW.x, y: tW.y + rimH }],
+    "#6c4529",
+    OUTLINE,
+    1.3,
+  )
+  poly(
+    [tS, tE, { x: tE.x, y: tE.y + rimH }, { x: tS.x, y: tS.y + rimH }],
+    "#4d2f1b",
+    OUTLINE,
+    1.3,
+  )
+  // Small brass nameplate centered on front-left walnut apron
+  const pMidC = (c0 + c1) / 2
+  poly(
+    [
+      p3(pMidC - 0.34, r1, -2),
+      p3(pMidC + 0.34, r1, -2),
+      p3(pMidC + 0.34, r1, -6),
+      p3(pMidC - 0.34, r1, -6),
+    ],
+    "#e8c26b",
+    "#3a2414",
+    0.8,
+  )
+
+  // 4. Walnut tabletop + landscaped architectural diorama plinth
+  poly([tN, tE, tS, tW], "#8a5c3a", OUTLINE, 1.4)
+
+  const mC0 = c0 + 0.12
+  const mC1 = c1 - 0.12
+  const mR0 = r0 + 0.12
+  const mR1 = r1 - 0.12
+  // Stone/courtyard plinth base
+  drawBox(mC0, mC1, mR0, mR1, 0, 2.5, "#d8d1c2", "#b7ae9c", "#978e7d", "#4c3624", 0.9)
+
+  // Front landscaped green lawn strip (signature Sütlüce campus front garden)
+  const lawnR0 = mR1 - 0.46
+  poly(
+    [p3(mC0 + 0.03, lawnR0, 2.7), p3(mC1 - 0.03, lawnR0, 2.7), p3(mC1 - 0.03, mR1 - 0.03, 2.7), p3(mC0 + 0.03, mR1 - 0.03, 2.7)],
+    "#5d8c46",
+    "#3b5d2b",
+    0.7,
+  )
+  // Signature curved yellow-green boxwood hedge pattern on lawn
+  ctx.strokeStyle = "#b6c758"
+  ctx.lineWidth = 1.6
   ctx.beginPath()
-  ctx.moveTo(tW.x, tW.y)
-  ctx.lineTo(tS.x, tS.y)
-  ctx.lineTo(tS.x, tS.y + rimH)
-  ctx.lineTo(tW.x, tW.y + rimH)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.3
+  for (let i = 0; i <= 16; i++) {
+    const u = i / 16
+    const hc = mC0 + 0.12 + u * (mC1 - mC0 - 0.24)
+    const hr = lawnR0 + 0.23 + Math.sin(u * Math.PI * 3.5) * 0.1
+    const pt = p3(hc, hr, 3.2)
+    if (i === 0) ctx.moveTo(pt.x, pt.y)
+    else ctx.lineTo(pt.x, pt.y)
+  }
   ctx.stroke()
 
-  ctx.fillStyle = "#4d2f1b"
-  ctx.beginPath()
-  ctx.moveTo(tS.x, tS.y)
-  ctx.lineTo(tE.x, tE.y)
-  ctx.lineTo(tE.x, tE.y + rimH)
-  ctx.lineTo(tS.x, tS.y + rimH)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
+  // Raised stone terrace strip right in front of the 3 blocks (Kahve Dünyası terrace)
+  const terR0 = lawnR0 - 0.24
+  drawBox(mC0 + 0.06, mC1 - 0.06, terR0, lawnR0, 2.5, 5.5, "#e0d8c8", "#c2b8a4", "#9e9482", "#554a3c", 0.7)
 
-  // 4. Rectangular isometric tabletop surface (warm oak frame + museum display mat)
-  ctx.fillStyle = "#8a5c3a"
-  ctx.beginPath()
-  ctx.moveTo(tN.x, tN.y)
-  ctx.lineTo(tE.x, tE.y)
-  ctx.lineTo(tS.x, tS.y)
-  ctx.lineTo(tW.x, tW.y)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.4
-  ctx.stroke()
+  // 5. Rear D-Block connecting spine (behind the 3 faculty blocks, true to KG Mimarlık layout)
+  const bR0 = mR0 + 0.08
+  const bR1 = terR0 + 0.02
+  const span = mC1 - mC0 - 0.16
+  const gap = 0.1
+  const blkW = (span - gap * 2) / 3
+  const blkH = 26
 
-  // Inner museum display mat inset (exact parallel isometric rectangle)
-  const mN = isoToScreen(c0 + 0.14, r0 + 0.14)
-  const mE = isoToScreen(c1 - 0.14, r0 + 0.14)
-  const mS = isoToScreen(c1 - 0.14, r1 - 0.14)
-  const mW = isoToScreen(c0 + 0.14, r1 - 0.14)
-  ctx.fillStyle = "#d9d0be"
-  ctx.beginPath()
-  ctx.moveTo(mN.x, mN.y - tableH)
-  ctx.lineTo(mE.x, mE.y - tableH)
-  ctx.lineTo(mS.x, mS.y - tableH)
-  ctx.lineTo(mW.x, mW.y - tableH)
-  ctx.closePath()
-  ctx.fill()
-  ctx.strokeStyle = "#5c3b23"
-  ctx.lineWidth = 1.0
-  ctx.stroke()
+  // Glass connector bridges between Block A-B and Block B-C
+  for (let i = 0; i < 2; i++) {
+    const gc0 = mC0 + 0.08 + (i + 1) * blkW + i * gap - 0.02
+    const gc1 = gc0 + gap + 0.04
+    drawBox(gc0, gc1, bR0 + 0.14, bR1 - 0.12, 2.5, blkH - 3, "#6d96b0", "#3a6988", "#274a63", OUTLINE, 0.8)
+  }
 
-  // 5. Compact, wider-proportioned 3-block campus diorama centered cleanly on the 3x2 tabletop
-  if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
+  // 6. Three chunky Sütlüce Campus Faculty Blocks (İSTANBUL · TİCARET · ÜNİVERSİTESİ) in exact 3D isometric projection
+  for (let i = 0; i < 3; i++) {
+    const bc0 = mC0 + 0.08 + i * (blkW + gap)
+    const bc1 = bc0 + blkW
 
-  const a = 0.31
-  const b = 0.142
-  const d = 0.31
-  const anchorX = mS.x + 6
-  const anchorY = mS.y - tableH - 6
-  const tx = anchorX - a * 230
-  const ty = anchorY - (b * 230 + d * 151)
+    // Main travertine & blue-glass block volume
+    drawBox(bc0, bc1, bR0, bR1, 2.5, blkH, "#dcd4c4", "#d6ccb8", "#b4aa96", OUTLINE, 1.0)
 
+    // Front blue reflective glass curtain wall recessed inside travertine frame
+    poly(
+      [p3(bc0 + 0.07, bR1, blkH - 4), p3(bc1 - 0.07, bR1, blkH - 4), p3(bc1 - 0.07, bR1, 4.5), p3(bc0 + 0.07, bR1, 4.5)],
+      "#366c8e",
+      "#234861",
+      0.7,
+    )
+    // Bright glass sky reflection panes + horizontal floor slab mullions on front facade
+    for (let fl = 1; fl <= 3; fl++) {
+      const zf = 4.5 + ((blkH - 8.5) * fl) / 4
+      const pL = p3(bc0 + 0.07, bR1, zf)
+      const pR = p3(bc1 - 0.07, bR1, zf)
+      ctx.strokeStyle = "#c9bfa8"
+      ctx.lineWidth = 0.85
+      ctx.beginPath()
+      ctx.moveTo(pL.x, pL.y)
+      ctx.lineTo(pR.x, pR.y)
+      ctx.stroke()
+    }
+    for (let m = 1; m <= 2; m++) {
+      const cm = bc0 + 0.07 + ((bc1 - bc0 - 0.14) * m) / 3
+      const pT = p3(cm, bR1, blkH - 4)
+      const pB = p3(cm, bR1, 4.5)
+      ctx.strokeStyle = "#dfd6c4"
+      ctx.lineWidth = 1.0
+      ctx.beginPath()
+      ctx.moveTo(pT.x, pT.y)
+      ctx.lineTo(pB.x, pB.y)
+      ctx.stroke()
+    }
+
+    // Right-side blue glass curtain wall (c = bc1)
+    poly(
+      [p3(bc1, bR1 - 0.08, blkH - 4), p3(bc1, bR0 + 0.08, blkH - 4), p3(bc1, bR0 + 0.08, 4.5), p3(bc1, bR1 - 0.08, 4.5)],
+      "#254d69",
+      "#18354a",
+      0.7,
+    )
+    for (let fl = 1; fl <= 3; fl++) {
+      const zf = 4.5 + ((blkH - 8.5) * fl) / 4
+      const pF = p3(bc1, bR1 - 0.08, zf)
+      const pBk = p3(bc1, bR0 + 0.08, zf)
+      ctx.strokeStyle = "#9c9380"
+      ctx.lineWidth = 0.75
+      ctx.beginPath()
+      ctx.moveTo(pF.x, pF.y)
+      ctx.lineTo(pBk.x, pBk.y)
+      ctx.stroke()
+    }
+
+    // Curved vaulted steel-blue skylight roof on top of each block
+    const vC0 = bc0 + 0.1
+    const vC1 = bc1 - 0.1
+    const vR0 = bR0 + 0.12
+    const vR1 = bR1 - 0.12
+    drawBox(vC0, vC1, vR0, vR1, blkH, blkH + 3.2, "#8ca3b8", "#6b8299", "#52677d", "#2c3a4a", 0.8)
+    // Bright skylight ridge highlight along vault center
+    const rA = p3(vC0 + 0.05, (vR0 + vR1) / 2, blkH + 3.6)
+    const rB = p3(vC1 - 0.05, (vR0 + vR1) / 2, blkH + 3.6)
+    ctx.strokeStyle = "#c8d9e8"
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.moveTo(rA.x, rA.y)
+    ctx.lineTo(rB.x, rB.y)
+    ctx.stroke()
+
+    // Golden signage plaque along the top parapet cornice ("İSTANBUL" / "TİCARET" / "ÜNİVERSİTESİ")
+    const sC0 = bc0 + 0.16
+    const sC1 = bc1 - 0.14
+    poly(
+      [p3(sC0, bR1, blkH - 0.6), p3(sC1, bR1, blkH - 0.6), p3(sC1, bR1, blkH - 3.1), p3(sC0, bR1, blkH - 3.1)],
+      "#eab849",
+      "#6e4c11",
+      0.6,
+    )
+    // Tiny black-yellow İTİCÜ emblem badge on the left edge of Block 1
+    if (i === 0) {
+      poly(
+        [p3(bc0 + 0.04, bR1, blkH - 0.4), p3(bc0 + 0.13, bR1, blkH - 0.4), p3(bc0 + 0.13, bR1, blkH - 3.6), p3(bc0 + 0.04, bR1, blkH - 3.6)],
+        "#121a28",
+        "#f2cb6e",
+        0.5,
+      )
+    }
+  }
+
+  // 7. Tiny red Kahve Dünyası cafe umbrellas on the front raised terrace
+  for (let u = 0; u < 5; u++) {
+    const uc = mC0 + 0.28 + u * ((mC1 - mC0 - 0.56) / 4)
+    const ur = terR0 + 0.11
+    const base = p3(uc, ur, 5.5)
+    const top = p3(uc, ur, 9.2)
+    ctx.strokeStyle = "#3c352e"
+    ctx.lineWidth = 0.9
+    ctx.beginPath()
+    ctx.moveTo(base.x, base.y)
+    ctx.lineTo(top.x, top.y)
+    ctx.stroke()
+    ctx.fillStyle = "#b82430"
+    ctx.strokeStyle = "#5a1017"
+    ctx.lineWidth = 0.7
+    ctx.beginPath()
+    ctx.ellipse(top.x, top.y, 4.2, 2.2, 0, Math.PI, Math.PI * 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+  }
+
+  // 8. Miniature autumn orange/gold trees dotting the front green garden (from user's real photo!)
+  const treeColors = ["#d97828", "#e3a432", "#c95f24", "#98a836", "#de8a2c", "#d66826"]
+  for (let t = 0; t < treeColors.length; t++) {
+    const tc = mC0 + 0.2 + t * ((mC1 - mC0 - 0.4) / (treeColors.length - 1))
+    const tr = lawnR0 + (t % 2 === 0 ? 0.14 : 0.31)
+    const foot = p3(tc, tr, 2.8)
+    const crown = p3(tc, tr, 9.5)
+    ctx.strokeStyle = "#5a3c24"
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.moveTo(foot.x, foot.y)
+    ctx.lineTo(crown.x, crown.y + 2)
+    ctx.stroke()
+    ctx.fillStyle = treeColors[t]
+    ctx.strokeStyle = "#2d1d12"
+    ctx.lineWidth = 0.8
+    ctx.beginPath()
+    ctx.arc(crown.x, crown.y, 3.8, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = "rgba(255, 240, 180, 0.35)"
+    ctx.fillRect(crown.x - 1.5, crown.y - 2, 1.5, 1.5)
+  }
+
+  // 9. Subtle museum glass vitrine corner reflection lines (authentic hotel/museum scale model case!)
+  const vitH = blkH + 10
+  const vNW = p3(mC0, mR0, vitH)
+  const vNE = p3(mC1, mR0, vitH)
+  const vSE = p3(mC1, mR1, vitH)
+  const vSW = p3(mC0, mR1, vitH)
   ctx.save()
-  ctx.transform(a, b, 0, d, tx, ty)
-  const prevSmooth = ctx.imageSmoothingEnabled
-  ctx.imageSmoothingEnabled = false
-  ctx.drawImage(modelImg, 0, 0)
-  ctx.imageSmoothingEnabled = prevSmooth
+  ctx.strokeStyle = "rgba(215, 236, 255, 0.38)"
+  ctx.lineWidth = 1.0
+  // Top glass rim
+  ctx.beginPath()
+  ctx.moveTo(vNW.x, vNW.y)
+  ctx.lineTo(vNE.x, vNE.y)
+  ctx.lineTo(vSE.x, vSE.y)
+  ctx.lineTo(vSW.x, vSW.y)
+  ctx.closePath()
+  ctx.stroke()
+  // Vertical glass corner edges
+  const corners = [
+    [p3(mC0, mR1, 2.5), vSW],
+    [p3(mC1, mR1, 2.5), vSE],
+    [p3(mC1, mR0, 2.5), vNE],
+  ]
+  for (const [bPt, tPt] of corners) {
+    ctx.beginPath()
+    ctx.moveTo(bPt.x, bPt.y)
+    ctx.lineTo(tPt.x, tPt.y)
+    ctx.stroke()
+  }
   ctx.restore()
 }
 
