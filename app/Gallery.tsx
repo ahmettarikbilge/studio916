@@ -52,7 +52,11 @@ function drawAvatarSprite(
   const isBack = facing === "ne" || facing === "nw"
   const sheet = isBack ? backSheet : frontSheet
   const flip = facing === "sw" || facing === "nw" ? -1 : 1
-  const bob = pose === "walkA" || pose === "walkB" ? 1.4 : 0
+  const isPassing = pose === "idle" && time < 0 // unused; controlled by strideBob below
+  const bob = pose === "walkA" || pose === "walkB" ? 0 : 0
+  const tilt = pose === "walkA" ? 0.028 : pose === "walkB" ? -0.028 : 0
+  void isPassing
+  void bob
 
   const cellCol = pose === "think" || pose === "walkB" ? 1 : 0
   const cellRow = pose === "walkA" || pose === "walkB" ? 1 : 0
@@ -67,7 +71,7 @@ function drawAvatarSprite(
   ctx.fill()
 
   ctx.save()
-  ctx.translate(0, -bob)
+  ctx.rotate(tilt * flip)
   ctx.scale(flip, 1)
 
   if (sheet && sheet.complete && sheet.naturalWidth > 0) {
@@ -121,6 +125,162 @@ function drawAvatarSprite(
   ctx.restore()
 }
 
+function drawStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, rOuter: number, rInner: number) {
+  ctx.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5 - Math.PI / 2
+    const r = i % 2 === 0 ? rOuter : rInner
+    const px = cx + Math.cos(a) * r
+    const py = cy + Math.sin(a) * r
+    if (i === 0) ctx.moveTo(px, py)
+    else ctx.lineTo(px, py)
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
+function drawFlagpole(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  row: number,
+  kind: "flag-tr" | "flag-itu",
+  time: number,
+) {
+  const c = isoToScreen(col + 0.5, row + 0.5)
+  const poleH = 92
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(12, 14, 22, 0.3)"
+  ctx.beginPath()
+  ctx.ellipse(c.x + 2, c.y + 3, 15, 7.5, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Classical marble pedestal
+  ctx.fillStyle = "#d8ccb8"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.6
+  ctx.beginPath()
+  ctx.moveTo(c.x, c.y - 9)
+  ctx.lineTo(c.x + 13, c.y - 1)
+  ctx.lineTo(c.x, c.y + 7)
+  ctx.lineTo(c.x - 13, c.y - 1)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = "#b8ab95"
+  ctx.fillRect(c.x - 6, c.y - 14, 12, 11)
+  ctx.strokeRect(c.x - 6, c.y - 14, 12, 11)
+
+  // Brass pole & finial sphere
+  ctx.fillStyle = "#d9dce3"
+  ctx.fillRect(c.x - 2, c.y - poleH, 4, poleH - 12)
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.2
+  ctx.strokeRect(c.x - 2, c.y - poleH, 4, poleH - 12)
+
+  ctx.fillStyle = "#f2cb6e"
+  ctx.beginPath()
+  ctx.arc(c.x, c.y - poleH - 2, 4, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // Waving flag geometry (44x28 px in smooth vertical wave slices)
+  const fw = 44
+  const fh = 28
+  const fx = c.x + 2
+  const fy = c.y - poleH + 3
+  const slices = 11
+  const sw = fw / slices
+  const phase = kind === "flag-tr" ? 0 : 1.4
+
+  const waveY = (u: number) => Math.sin(time * 3.4 + u * 4.5 + phase) * 2.4 * u
+
+  // Draw flag cloth strips with gentle lighting ripple
+  for (let i = 0; i < slices; i++) {
+    const u0 = i / slices
+    const u1 = (i + 1) / slices
+    const x0 = fx + i * sw
+    const x1 = x0 + sw + 0.6
+    const y0 = fy + waveY(u0)
+    const y1 = fy + waveY(u1)
+    const shade = Math.cos(time * 3.4 + u0 * 4.5 + phase) * 14
+
+    if (kind === "flag-tr") {
+      ctx.fillStyle = `rgb(${Math.min(255, 227 + shade)}, ${Math.max(0, 10 + shade * 0.3)}, ${Math.max(0, 23 + shade * 0.3)})`
+    } else {
+      ctx.fillStyle = `rgb(${Math.max(0, 18 + shade * 0.5)}, ${Math.max(0, 56 + shade * 0.8)}, ${Math.min(255, 114 + shade)})`
+    }
+
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x1, y1)
+    ctx.lineTo(x1, y1 + fh)
+    ctx.lineTo(x0, y0 + fh)
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  // Flag border outline
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.moveTo(fx, fy)
+  for (let i = 1; i <= slices; i++) {
+    const u = i / slices
+    ctx.lineTo(fx + i * sw, fy + waveY(u))
+  }
+  for (let i = slices; i >= 0; i--) {
+    const u = i / slices
+    ctx.lineTo(fx + i * sw, fy + fh + waveY(u))
+  }
+  ctx.closePath()
+  ctx.stroke()
+
+  // Flag emblems
+  if (kind === "flag-tr") {
+    const wy = waveY(0.42)
+    const cx = fx + 15.5
+    const cy = fy + fh / 2 + wy
+    // White crescent (Hilal)
+    ctx.fillStyle = "#ffffff"
+    ctx.beginPath()
+    ctx.arc(cx, cy, 6.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = "#e30a17"
+    ctx.beginPath()
+    ctx.arc(cx + 2.1, cy, 4.9, 0, Math.PI * 2)
+    ctx.fill()
+    // White 5-pointed star (Yıldız)
+    ctx.fillStyle = "#ffffff"
+    drawStar(ctx, cx + 8.8, cy, 3.3, 1.35)
+  } else {
+    // İstanbul Ticaret Üniversitesi gold-trimmed ceremonial flag + circular crest
+    const wy = waveY(0.5)
+    const cx = fx + fw * 0.5
+    const cy = fy + fh * 0.5 + wy
+    // Gold inner frame trim
+    ctx.strokeStyle = "#e8c468"
+    ctx.lineWidth = 1.3
+    ctx.strokeRect(fx + 3, fy + 3 + wy * 0.5, fw - 6, fh - 6)
+    // Circular university seal (outer gold ring + navy core + gold inner emblem)
+    ctx.fillStyle = "#f2cf78"
+    ctx.beginPath()
+    ctx.arc(cx, cy, 8.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = "#102d5c"
+    ctx.beginPath()
+    ctx.arc(cx, cy, 6.2, 0, Math.PI * 2)
+    ctx.fill()
+    // Stylized white/gold open book + dome emblem + T monogram
+    ctx.fillStyle = "#ffffff"
+    ctx.fillRect(cx - 3.6, cy - 2.6, 7.2, 1.5)
+    ctx.fillRect(cx - 0.9, cy - 2.6, 1.8, 5.8)
+    ctx.fillStyle = "#f2cf78"
+    ctx.fillRect(cx - 2.6, cy + 3.2, 5.2, 1.1)
+  }
+}
+
 function drawFloorWallShadow(
   ctx: CanvasRenderingContext2D,
   col: number,
@@ -171,10 +331,10 @@ function drawPaintingOnWall(
   const ux = p1.x - p0.x
   const uy = p1.y - p0.y
 
-  const uA = 0.18
-  const uB = 0.82
-  const topY = -WALL_H + 8
-  const botY = -WALL_H + 36
+  const uA = 0.16
+  const uB = 0.84
+  const topY = -WALL_H + 10
+  const botY = -WALL_H + 49
 
   const tl = { x: p0.x + ux * uA, y: p0.y + uy * uA + topY }
   const tr = { x: p0.x + ux * uB, y: p0.y + uy * uB + topY }
@@ -387,7 +547,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       const p = playerRef.current
       const prevCol = p.col
       const prevRow = p.row
-      const speed = 3.8
+      const speed = 3.6
       let walking = false
 
       const keys = keysRef.current
@@ -462,7 +622,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       let pose: AvatarPose = "idle"
       if (walking && moved > 0.0005) {
         const cycle: AvatarPose[] = ["walkA", "idle", "walkB", "idle"]
-        pose = cycle[Math.floor(p.dist / 0.3) % 4]
+        pose = cycle[Math.floor(p.dist / 0.22) % 4]
       } else {
         const pc = Math.max(0, Math.min(COLS - 1, Math.floor(p.col)))
         const pr = Math.max(0, Math.min(ROWS - 1, Math.floor(p.row)))
@@ -538,22 +698,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
       }
 
-      // Center atrium inlaid floor medallion
-      const mc = isoToScreen(SPAWN.col, SPAWN.row)
-      ctx.strokeStyle = "rgba(166, 124, 56, 0.65)"
-      ctx.lineWidth = 2.5
-      ctx.beginPath()
-      ctx.ellipse(mc.x, mc.y, 58, 38, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.ellipse(mc.x, mc.y, 42, 27, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.fillStyle = "rgba(92, 68, 34, 0.72)"
-      ctx.font = "bold 12px monospace"
-      ctx.textAlign = "center"
-      ctx.textBaseline = "middle"
-      ctx.fillText("STUDIO 9:16", mc.x, mc.y)
-
       // Pixel destination diamond marker
       if (p.targetMarker) {
         const tm = isoToScreen(p.targetMarker.col, p.targetMarker.row)
@@ -596,6 +740,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
                 hitBoxes.push(hb)
               }
             }
+          } else if (kind === "flag-tr" || kind === "flag-itu") {
+            drawFlagpole(ctx, c, r, kind, t)
           }
         }
 
