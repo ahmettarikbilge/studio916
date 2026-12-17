@@ -377,28 +377,28 @@ function drawPaintingOnWall(
   const cx = (tl.x + br.x) / 2
   const cy = (tl.y + br.y) / 2
 
-  // Warm museum spotlight cone above active films
-  if (slot.show) {
-    const pulse = 0.24 + Math.sin(time * 2 + slot.index) * 0.04
-    const grad = ctx.createLinearGradient(cx, tl.y - 8, cx, bl.y + 10)
-    grad.addColorStop(0, `rgba(255, 224, 155, ${highlighted ? 0.5 : pulse})`)
-    grad.addColorStop(1, "rgba(255, 224, 155, 0)")
-    ctx.fillStyle = grad
-    ctx.beginPath()
-    ctx.moveTo(cx - 4, tl.y - 6)
-    ctx.lineTo(cx + 4, tl.y - 6)
-    ctx.lineTo(br.x + 7, br.y + 5)
-    ctx.lineTo(bl.x - 7, bl.y + 5)
-    ctx.closePath()
-    ctx.fill()
+  // Warm museum spotlight cone above every active exhibition panel
+  const pulse = slot.show
+    ? 0.26 + Math.sin(time * 2 + slot.index) * 0.04
+    : 0.16 + Math.sin(time * 1.6 + slot.index) * 0.03
+  const grad = ctx.createLinearGradient(cx, tl.y - 8, cx, bl.y + 10)
+  grad.addColorStop(0, `rgba(255, 224, 155, ${highlighted ? 0.52 : pulse})`)
+  grad.addColorStop(1, "rgba(255, 224, 155, 0)")
+  ctx.fillStyle = grad
+  ctx.beginPath()
+  ctx.moveTo(cx - 4, tl.y - 6)
+  ctx.lineTo(cx + 4, tl.y - 6)
+  ctx.lineTo(br.x + 7, br.y + 5)
+  ctx.lineTo(bl.x - 7, bl.y + 5)
+  ctx.closePath()
+  ctx.fill()
 
-    // Brass lamp pixel bar
-    ctx.fillStyle = "#f2cb7a"
-    ctx.fillRect(Math.round((tl.x + tr.x) / 2 - 5), Math.round((tl.y + tr.y) / 2 - 6), 10, 3)
-  }
+  // Brass gallery lamp bar
+  ctx.fillStyle = "#f2cb7a"
+  ctx.fillRect(Math.round((tl.x + tr.x) / 2 - 5), Math.round((tl.y + tr.y) / 2 - 6), 10, 3)
 
-  // Gilded outer frame with crisp 8-bit outline
-  ctx.fillStyle = highlighted ? "#ffe5a3" : slot.show ? "#d9b15f" : "#6e6556"
+  // Gilded outer frame with crisp 8-bit outline (all 40 panels active)
+  ctx.fillStyle = highlighted ? "#ffe5a3" : "#d9b15f"
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 2
   ctx.beginPath()
@@ -410,7 +410,7 @@ function drawPaintingOnWall(
   ctx.fill()
   ctx.stroke()
 
-  // Skewed inner poster
+  // Skewed inner poster or active "PROJE N" exhibition plaque
   const pad = 2.4
   const itl = { x: tl.x + (tr.x - tl.x) * 0.12, y: tl.y + (tr.y - tl.y) * 0.12 + pad }
   const itr = { x: tr.x - (tr.x - tl.x) * 0.12, y: tr.y - (tr.y - tl.y) * 0.12 + pad }
@@ -428,20 +428,23 @@ function drawPaintingOnWall(
   if (slot.show && img && img.complete && img.naturalWidth > 0) {
     ctx.drawImage(img, 0, 0, 100, 100)
   } else {
-    ctx.fillStyle = slot.show ? "#182030" : "#1d222b"
+    ctx.fillStyle = "#161d2b"
     ctx.fillRect(0, 0, 100, 100)
-    ctx.strokeStyle = slot.show ? "rgba(255,209,146,0.6)" : "rgba(255,255,255,0.14)"
-    ctx.lineWidth = 6
-    ctx.strokeRect(10, 10, 80, 80)
-    ctx.fillStyle = slot.show ? "#ffd192" : "rgba(255,255,255,0.22)"
-    ctx.font = "bold 26px monospace"
+    ctx.strokeStyle = "rgba(255, 209, 146, 0.55)"
+    ctx.lineWidth = 5
+    ctx.strokeRect(8, 8, 84, 84)
+    ctx.fillStyle = "rgba(255, 209, 146, 0.8)"
+    ctx.font = "bold 16px monospace"
     ctx.textAlign = "center"
     ctx.textBaseline = "middle"
-    ctx.fillText("9:16", 50, 52)
+    ctx.fillText("PROJE", 50, 38)
+    ctx.fillStyle = "#fff5d6"
+    ctx.font = "bold 30px Georgia, serif"
+    ctx.fillText(String(slot.index + 1), 50, 68)
   }
   ctx.restore()
 
-  if (highlighted && slot.show) {
+  if (highlighted) {
     ctx.strokeStyle = "#fff5cc"
     ctx.lineWidth = 2.4
     ctx.beginPath()
@@ -539,7 +542,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         ev.preventDefault()
         keysRef.current.add(ev.key.toLowerCase())
       }
-      if ((ev.key === "Enter" || ev.key === " ") && nearby?.show) {
+      if ((ev.key === "Enter" || ev.key === " ") && nearby) {
         ev.preventDefault()
         setSelected(nearby)
       }
@@ -647,7 +650,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           if (p.path.length === 0 && p.pendingSlot) {
             const arrived = p.pendingSlot
             p.pendingSlot = null
-            if (arrived.show) setSelected(arrived)
+            setSelected(arrived)
           }
         } else {
           p.col += (dx / dist) * speed * dt
@@ -705,7 +708,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         let closest: PanelSlot | null = null
         let bestD = 2.05
         for (const slot of map.slots) {
-          if (!slot.show) continue
           const d = Math.hypot(p.col - (slot.viewCol + 0.5), p.row - (slot.viewRow + 0.5))
           if (d < bestD) {
             bestD = d
@@ -858,7 +860,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     const p = playerRef.current
     const path = findPath(map.grid, p.col, p.row, goalCol, goalRow)
     if (path.length === 0) {
-      if (slot?.show) setSelected(slot)
+      if (slot) setSelected(slot)
       return
     }
     p.path = path
@@ -872,14 +874,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     const { wx, wy } = toWorld(ev)
     const hit = findHitSlot(wx, wy)
     if (hit) {
-      if (hit.show) {
-        const p = playerRef.current
-        const dist = Math.hypot(p.col - (hit.viewCol + 0.5), p.row - (hit.viewRow + 0.5))
-        if (dist < 1.35) setSelected(hit)
-        else walkTo(hit.viewCol, hit.viewRow, hit)
-      } else {
-        walkTo(hit.viewCol, hit.viewRow, null)
-      }
+      const p = playerRef.current
+      const dist = Math.hypot(p.col - (hit.viewCol + 0.5), p.row - (hit.viewRow + 0.5))
+      if (dist < 1.35) setSelected(hit)
+      else walkTo(hit.viewCol, hit.viewRow, hit)
       return
     }
     const tile = screenToIso(wx, wy)
@@ -890,10 +888,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     if (ev.pointerType !== "mouse") return
     const { wx, wy } = toWorld(ev)
     const hit = findHitSlot(wx, wy)
-    const id = hit?.show ? hit.index : null
+    const id = hit ? hit.index : null
     if (hoverIdRef.current !== id) {
       hoverIdRef.current = id
-      setHoveredSlot(hit?.show ? hit : null)
+      setHoveredSlot(hit)
     }
   }
 
@@ -913,10 +911,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       <div className="galleryTop">
         <div className="galleryBrand">
           <span className="brand">
-            STUDIO <b>9:16</b>
+            STÜDYO <b>916</b>
           </span>
           <span className="galleryWingTag" style={{ borderColor: wingInfo.accent }}>
-            <Sparkles size={13} /> {wingInfo.label} · {filledCount}/40 pano
+            <Sparkles size={13} /> {wingInfo.label} · {filledCount}/40 proje
           </span>
         </div>
         <div className="galleryControls">
@@ -959,7 +957,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         })}
       </div>
 
-      {nearby?.show && (
+      {nearby && (
         <div className="galleryBottom">
           <button
             type="button"
@@ -968,72 +966,86 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           >
             <Film size={18} />
             <span>
-              <b>{nearby.show.title}</b> · İzle
+              <b>{nearby.show ? nearby.show.title : `Proje ${nearby.index + 1}`}</b> ·{" "}
+              {nearby.show ? "İzle" : "İncele"}
             </span>
           </button>
         </div>
       )}
 
-      {selected?.show && (
+      {selected && (
         <div className="shade" onClick={() => setSelected(null)}>
           <div
             className="drawer gallerySheet"
             role="dialog"
             aria-modal="true"
-            aria-label={selected.show.title}
+            aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="drawerTop">
-              <h2>{selected.show.title}</h2>
+              <h2>{selected.show ? selected.show.title : `Proje ${selected.index + 1}`}</h2>
               <button autoFocus aria-label="Kapat" onClick={() => setSelected(null)}>
                 <X />
               </button>
             </div>
-            <div className="galleryCard">
-              <img src={urlFor(selected.show, 0)} alt={selected.show.title} />
-              <div>
-                <div className="meta">
-                  {selected.show.genre} · {selected.show.episodes.length} bölüm
+            {selected.show ? (
+              <>
+                <div className="galleryCard">
+                  <img src={urlFor(selected.show, 0)} alt={selected.show.title} />
+                  <div>
+                    <div className="meta">
+                      Proje {selected.index + 1} · {selected.show.genre} · {selected.show.episodes.length} bölüm
+                    </div>
+                    <small>{selected.show.dept}</small>
+                    <p>{selected.show.story}</p>
+                  </div>
                 </div>
-                <small>{selected.show.dept}</small>
-                <p>{selected.show.story}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="primary wide"
-              onClick={() => {
-                const show = selected.show!
-                setSelected(null)
-                onWatch(show, 0)
-              }}
-            >
-              <Play size={17} fill="currentColor" /> 1. Bölümü İzle
-            </button>
-            {selected.show.episodes.length > 1 && (
-              <div className="galleryEps">
-                {selected.show.episodes.map((epName, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="ep"
-                    onClick={() => {
-                      const show = selected.show!
-                      setSelected(null)
-                      onWatch(show, idx)
-                    }}
-                  >
-                    <span>{String(idx + 1).padStart(2, "0")}</span>
-                    {epName}
-                    <Play size={16} />
-                  </button>
-                ))}
-              </div>
+                <button
+                  type="button"
+                  className="primary wide"
+                  onClick={() => {
+                    const show = selected.show!
+                    setSelected(null)
+                    onWatch(show, 0)
+                  }}
+                >
+                  <Play size={17} fill="currentColor" /> 1. Bölümü İzle
+                </button>
+                {selected.show.episodes.length > 1 && (
+                  <div className="galleryEps">
+                    {selected.show.episodes.map((epName, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className="ep"
+                        onClick={() => {
+                          const show = selected.show!
+                          setSelected(null)
+                          onWatch(show, idx)
+                        }}
+                      >
+                        <span>{String(idx + 1).padStart(2, "0")}</span>
+                        {epName}
+                        <Play size={16} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <h3>
+                  <Info size={15} /> Künye
+                </h3>
+                <p>{selected.show.crew}</p>
+              </>
+            ) : (
+              <>
+                <div className="meta">
+                  Proje {selected.index + 1} · {WINGS[selected.wing].label}
+                </div>
+                <p>
+                  Bu sergi panosu hazır. Öğrenci teslimi onaylandığında dikey dizi afişi ve bölümleri burada otomatik olarak sergilenecek.
+                </p>
+              </>
             )}
-            <h3>
-              <Info size={15} /> Künye
-            </h3>
-            <p>{selected.show.crew}</p>
           </div>
         </div>
       )}
