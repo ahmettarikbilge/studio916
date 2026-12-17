@@ -907,6 +907,12 @@ function drawPaintingOnWall(
   )
   if (slot.show && img && img.complete && img.naturalWidth > 0) {
     ctx.drawImage(img, 0, 0, 100, 100)
+  } else if (img && img.complete && img.naturalWidth > 0) {
+    ctx.fillStyle = "#000000"
+    ctx.fillRect(0, 0, 100, 100)
+    const ar = img.naturalWidth / img.naturalHeight
+    const dh = 100 / ar
+    ctx.drawImage(img, 0, (100 - dh) / 2, 100, dh)
   } else {
     ctx.fillStyle = "#161d2b"
     ctx.fillRect(0, 0, 100, 100)
@@ -987,6 +993,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const ticaretLogoRef = useRef<HTMLImageElement | null>(null)
   const campusImgRef = useRef<HTMLImageElement | null>(null)
   const campusShadowRef = useRef<HTMLCanvasElement | null>(null)
+  const placeholderImgRef = useRef<HTMLImageElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
@@ -1085,6 +1092,11 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       }
       cm.src = "/campus-diorama.png"
       campusImgRef.current = cm
+    }
+    if (!placeholderImgRef.current) {
+      const ph = new Image()
+      ph.src = "/buraya-bakarlar.jpg"
+      placeholderImgRef.current = ph
     }
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -1396,7 +1408,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             const wallPanels = panelsByWall.get(`${c},${r}`)
             if (wallPanels) {
               for (const slot of wallPanels) {
-                const img = slot.show ? imagesRef.current[urlFor(slot.show, 0)] : undefined
+                const img = slot.show
+                  ? imagesRef.current[urlFor(slot.show, 0)]
+                  : placeholderImgRef.current ?? undefined
                 const isHigh = hoverIdRef.current === slot.index || nearby?.index === slot.index
                 const hb = drawPaintingOnWall(ctx, slot, img, isHigh, t)
                 hitBoxes.push(hb)
@@ -1914,14 +1928,17 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               </>
             ) : (
               <div className="reelEmpty">
+                <img className="reelPlaceholderImg" src="/buraya-bakarlar.jpg" alt="Buraya Bakarlar" />
+                <div className="reelGradient" />
                 <div className="reelTopActions">
                   <button autoFocus type="button" aria-label="Kapat" onClick={() => setSelected(null)}>
                     <X size={19} />
                   </button>
                 </div>
-                <div className="meta">PROJE {selected.index + 1}</div>
-                <h2>{WINGS[selected.wing].label}</h2>
-                <p>Bu pano öğrenci eseri için hazır.</p>
+                <div className="reelOverlay">
+                  <div className="reelAuthor">Proje {selected.index + 1}</div>
+                  <div className="reelDept">{WINGS[selected.wing].label}</div>
+                </div>
               </div>
             )}
           </div>
