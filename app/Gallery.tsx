@@ -105,16 +105,177 @@ const OUTLINE = "#14161c"
 
 type AvatarPose = "idle" | "think" | "walk"
 
-function makeSilhouette(img: HTMLImageElement): HTMLCanvasElement {
+type NpcRig = {
+  full: HTMLImageElement
+  fullShadow: HTMLCanvasElement
+  torso: HTMLCanvasElement
+  leftLeg: HTMLCanvasElement
+  rightLeg: HTMLCanvasElement
+  torsoShadow: HTMLCanvasElement
+  leftLegShadow: HTMLCanvasElement
+  rightLegShadow: HTMLCanvasElement
+  w: number
+  h: number
+  waistY: number
+  kneeY: number
+  leftHipX: number
+  rightHipX: number
+}
+
+function makeSilhouette(img: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement {
+  const w = "naturalWidth" in img ? img.naturalWidth : img.width
+  const h = "naturalHeight" in img ? img.naturalHeight : img.height
   const c = document.createElement("canvas")
-  c.width = img.naturalWidth
-  c.height = img.naturalHeight
+  c.width = w
+  c.height = h
   const sctx = c.getContext("2d")!
   sctx.drawImage(img, 0, 0)
   sctx.globalCompositeOperation = "source-in"
   sctx.fillStyle = "#0a0d16"
-  sctx.fillRect(0, 0, c.width, c.height)
+  sctx.fillRect(0, 0, w, h)
   return c
+}
+
+function buildNpcRig(img: HTMLImageElement): NpcRig {
+  const w = img.naturalWidth
+  const h = img.naturalHeight
+  const waistY = Math.round(h * 0.54)
+  const kneeY = Math.round(h * 0.76)
+
+  const srcCanvas = document.createElement("canvas")
+  srcCanvas.width = w
+  srcCanvas.height = h
+  const sctx = srcCanvas.getContext("2d")!
+  sctx.drawImage(img, 0, 0)
+  const srcData = sctx.getImageData(0, 0, w, h)
+  const px = srcData.data
+
+  // Scan each row from waist to feet to find exact per-row leg runs and gap (zero stray threads!)
+  type Run = { x0: number; x1: number }
+  const rowRuns: Run[][] = new Array(h)
+  const rowSplit: number[] = new Array(h).fill(-1)
+  let leftSum = 0
+  let leftCnt = 0
+  let rightSum = 0
+  let rightCnt = 0
+
+  for (let y = waistY - 2; y < h; y++) {
+    const runs: Run[] = []
+    let x = 0
+    while (x < w) {
+      if (px[(y * w + x) * 4 + 3] > 40) {
+        const x0 = x
+        while (x < w && px[(y * w + x) * 4 + 3] > 40) x++
+        if (x - x0 >= 2) runs.push({ x0, x1: x - 1 })
+      } else {
+        x++
+      }
+    }
+    rowRuns[y] = runs
+
+    // Filter out hanging hands/cuffs at the extreme outer edges near waist height
+    const legRuns =
+      y < Math.round(h * 0.67) && runs.length > 2
+        ? runs.filter((r) => !(r.x1 < w * 0.24 || r.x0 > w * 0.76))
+        : runs
+
+    if (legRuns.length >= 2) {
+      // Pick the two largest runs closest to center as left leg & right leg
+      const sorted = [...legRuns].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0)).slice(0, 2)
+      sorted.sort((a, b) => a.x0 - b.x0)
+      const [L, R] = sorted
+      rowSplit[y] = Math.round((L.x1 + R.x0) / 2)
+      if (y >= Math.round(h * 0.62) && y <= Math.round(h * 0.86)) {
+        leftSum += (L.x0 + L.x1) / 2
+        leftCnt++
+        rightSum += (R.x0 + R.x1) / 2
+        rightCnt++
+      }
+    }
+  }
+
+  const defaultSplit = leftCnt > 0 && rightCnt > 0 ? Math.round((leftSum / leftCnt + rightSum / rightCnt) / 2) : Math.round(w * 0.5)
+  const leftHipX = leftCnt > 0 ? Math.round(leftSum / leftCnt) : Math.round(w * 0.38)
+  const rightHipX = rightCnt > 0 ? Math.round(rightSum / rightCnt) : Math.round(w * 0.62)
+
+  // Fill any merged hip/skirt rows with nearest known split (bottom-up first, then top-down)
+  let lastValid = defaultSplit
+  for (let y = h - 1; y >= waistY - 2; y--) {
+    if (rowSplit[y] >= 0) lastValid = rowSplit[y]
+    else rowSplit[y] = lastValid
+  }
+
+  const makeLayer = () => {
+    const c = document.createElement("canvas")
+    c.width = w
+    c.height = h
+    const cctx = c.getContext("2d")!
+    return { c, cctx, imgData: cctx.createImageData(w, h) }
+  }
+  const torsoL = makeLayer()
+  const leftL = makeLayer()
+  const rightL = makeLayer()
+
+  const copyPx = (dst: Uint8ClampedArray, idx: number) => {
+    dst[idx] = px[idx]
+    dst[idx + 1] = px[idx + 1]
+    dst[idx + 2] = px[idx + 2]
+    dst[idx + 3] = px[idx + 3]
+  }
+
+  for (let y = 0; y < h; y++) {
+    const split = rowSplit[y] >= 0 ? rowSplit[y] : defaultSplit
+    const runs = rowRuns[y] ?? []
+    // Detect outer hand/cuff runs near waist so fingers never detach onto rotating legs
+    const isOuterHandX = (x: number) => {
+      if (y >= Math.round(h * 0.67) || runs.length <= 2) return false
+      for (const r of runs) {
+        if (x >= r.x0 && x <= r.x1) {
+          return r.x1 < w * 0.24 || r.x0 > w * 0.76
+        }
+      }
+      return false
+    }
+
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4
+      if (px[idx + 3] === 0) continue
+
+      if (y <= waistY + 2) {
+        copyPx(torsoL.imgData.data, idx)
+      }
+      if (y >= waistY - 2) {
+        if (isOuterHandX(x)) {
+          copyPx(torsoL.imgData.data, idx)
+        } else if (x < split) {
+          copyPx(leftL.imgData.data, idx)
+        } else {
+          copyPx(rightL.imgData.data, idx)
+        }
+      }
+    }
+  }
+
+  torsoL.cctx.putImageData(torsoL.imgData, 0, 0)
+  leftL.cctx.putImageData(leftL.imgData, 0, 0)
+  rightL.cctx.putImageData(rightL.imgData, 0, 0)
+
+  return {
+    full: img,
+    fullShadow: makeSilhouette(img),
+    torso: torsoL.c,
+    leftLeg: leftL.c,
+    rightLeg: rightL.c,
+    torsoShadow: makeSilhouette(torsoL.c),
+    leftLegShadow: makeSilhouette(leftL.c),
+    rightLegShadow: makeSilhouette(rightL.c),
+    w,
+    h,
+    waistY,
+    kneeY,
+    leftHipX,
+    rightHipX,
+  }
 }
 
 function drawArticulatedBody(
@@ -1367,10 +1528,8 @@ function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number
 
 function drawNpcSprite(
   ctx: CanvasRenderingContext2D,
-  frontImg: HTMLImageElement | undefined,
-  backImg: HTMLImageElement | undefined,
-  frontShadow: HTMLCanvasElement | undefined,
-  backShadow: HTMLCanvasElement | undefined,
+  frontRig: NpcRig | undefined,
+  backRig: NpcRig | undefined,
   x: number,
   y: number,
   facing: Facing,
@@ -1381,40 +1540,36 @@ function drawNpcSprite(
   showBubble: boolean,
 ) {
   const isBack = facing === "ne" || facing === "nw"
-  const img = (isBack ? backImg : frontImg) ?? frontImg
-  const shadow = (isBack ? backShadow : frontShadow) ?? frontShadow
-  if (!img || !img.complete || img.naturalWidth === 0) return
+  const rig = (isBack ? backRig : frontRig) ?? frontRig
+  if (!rig) return
 
   const flip = facing === "sw" || facing === "nw" ? -1 : 1
   const targetH = 60
-  const aspect = img.naturalWidth / img.naturalHeight
+  const aspect = rig.w / rig.h
   const targetW = targetH * aspect
   const s = walking ? Math.sin(walkPhase) : 0
   const c = walking ? Math.cos(walkPhase) : 0
   const bob = walking ? -Math.abs(s) * 1.3 : Math.sin(time * 2.0 + phase) * 0.4
 
-  const drawBody = (source: HTMLImageElement | HTMLCanvasElement) => {
-    const sw = "naturalWidth" in source ? source.naturalWidth : source.width
-    const sh = "naturalHeight" in source ? source.naturalHeight : source.height
+  const drawBody = (isShadow: boolean) => {
     const prevSmooth = ctx.imageSmoothingEnabled
     ctx.imageSmoothingEnabled = false
 
     if (!walking) {
-      ctx.drawImage(source, Math.round(-targetW / 2), Math.round(-targetH + 4 + bob), Math.round(targetW), Math.round(targetH))
+      const src = isShadow ? rig.fullShadow : rig.full
+      ctx.drawImage(src, Math.round(-targetW / 2), Math.round(-targetH + 4 + bob), Math.round(targetW), Math.round(targetH))
       ctx.imageSmoothingEnabled = prevSmooth
       return
     }
 
-    // Exact same 2-bone natural bent-knee physics as our main avatar (both legs bend naturally backward at the knees)
-    const waistY = Math.round(sh * 0.53)
-    const kneeY = Math.round(sh * 0.76)
-    const splitX = Math.round(sw * 0.5)
+    // Per-row cleanly separated leg layers -> ZERO stray threads/kırçıl between legs or hands!
+    const { w: sw, h: sh, waistY, kneeY, leftHipX, rightHipX } = rig
     const scaleX = targetW / sw
     const scaleY = targetH / sh
     const ox = -targetW / 2
     const oy = -targetH + 4 + bob
 
-    const drawBentLeg = (sx: number, segW: number, hipX: number, phaseOffset: number) => {
+    const drawBentLeg = (legLayer: HTMLCanvasElement, hipX: number, phaseOffset: number) => {
       const ls = Math.sin(walkPhase + phaseOffset)
       const lc = Math.cos(walkPhase + phaseOffset)
       // Negative = forward (+x), positive = backward (-x); kneeBend ALWAYS positive (natural backward knee bend!)
@@ -1429,51 +1584,54 @@ function drawNpcSprite(
       ctx.save()
       ctx.translate(px, py)
       ctx.rotate(thighAngle)
+      // Upper leg (hip to knee)
       ctx.drawImage(
-        source,
-        sx,
-        waistY - 3,
-        segW,
-        kneeY - (waistY - 3) + 2,
-        (sx - hipX) * scaleX,
-        -3 * scaleY,
-        segW * scaleX,
-        (kneeY - (waistY - 3) + 2) * scaleY,
+        legLayer,
+        0,
+        waistY - 2,
+        sw,
+        kneeY - (waistY - 2) + 2,
+        -hipX * scaleX,
+        -2 * scaleY,
+        targetW,
+        (kneeY - (waistY - 2) + 2) * scaleY,
       )
+      // Lower leg (knee to shoe, bent naturally backward)
       ctx.translate(0, thighLen)
       ctx.rotate(kneeBend)
       ctx.drawImage(
-        source,
-        sx,
+        legLayer,
+        0,
         kneeY - 2,
-        segW,
+        sw,
         sh - (kneeY - 2),
-        (sx - hipX) * scaleX,
+        -hipX * scaleX,
         -2 * scaleY,
-        segW * scaleX,
+        targetW,
         (sh - (kneeY - 2)) * scaleY,
       )
       ctx.restore()
     }
 
-    // Both far leg and near leg articulate in exact 180-degree natural opposition
-    drawBentLeg(splitX, sw - splitX, Math.round(sw * 0.56), Math.PI)
-    drawBentLeg(0, splitX + 1, Math.round(sw * 0.44), 0)
+    // Both far leg and near leg articulate cleanly in 180-degree natural opposition
+    drawBentLeg(isShadow ? rig.rightLegShadow : rig.rightLeg, rightHipX, Math.PI)
+    drawBentLeg(isShadow ? rig.leftLegShadow : rig.leftLeg, leftHipX, 0)
 
-    // Upper body with gentle natural sway (arms stay relaxed at sides)
+    // Upper body + arms/hands with gentle natural sway
+    const torsoLayer = isShadow ? rig.torsoShadow : rig.torso
     ctx.save()
     ctx.translate(ox + (sw * 0.5) * scaleX, oy + waistY * scaleY)
     ctx.rotate(s * 0.02 + c * 0.008)
     ctx.drawImage(
-      source,
+      torsoLayer,
       0,
       0,
       sw,
-      waistY + 3,
+      sh,
       -(sw * 0.5) * scaleX,
       -waistY * scaleY,
       targetW,
-      (waistY + 3) * scaleY,
+      targetH,
     )
     ctx.restore()
 
@@ -1484,17 +1642,15 @@ function drawNpcSprite(
   ctx.translate(Math.round(x), Math.round(y))
 
   // Real projected silhouette shadow matching the exact articulated 2-leg stride
-  if (shadow) {
-    ctx.save()
-    ctx.globalAlpha = 0.26
-    ctx.transform(flip, 0, 0.52, 0.28, 0, 2)
-    drawBody(shadow)
-    ctx.restore()
-  }
+  ctx.save()
+  ctx.globalAlpha = 0.26
+  ctx.transform(flip, 0, 0.52, 0.28, 0, 2)
+  drawBody(true)
+  ctx.restore()
 
   ctx.save()
   ctx.scale(flip, 1)
-  drawBody(img)
+  drawBody(false)
   ctx.restore()
 
   // Subtle contextual bubble ONLY when conversing in a group or admiring an artwork (never randomly in open space)
@@ -1942,7 +2098,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const hermesShadowRef = useRef<HTMLCanvasElement | null>(null)
   const placeholderImgRef = useRef<HTMLImageElement | null>(null)
   const npcImgsRef = useRef<Record<string, HTMLImageElement>>({})
-  const npcShadowsRef = useRef<Record<string, HTMLCanvasElement>>({})
+  const npcRigsRef = useRef<Record<string, NpcRig>>({})
   const npcsRef = useRef<NpcAgent[]>([])
   const welcomeBannerRef = useRef<HTMLCanvasElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
@@ -2135,7 +2291,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         if (!npcImgsRef.current[key]) {
           const im = new Image()
           im.onload = () => {
-            npcShadowsRef.current[key] = makeSilhouette(im)
+            npcRigsRef.current[key] = buildNpcRig(im)
           }
           im.src = `/npcs/${key}.png?v=2`
           npcImgsRef.current[key] = im
@@ -2726,10 +2882,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               Math.sin(t * 0.45 + npc.phase * 1.9) > 0.72
             drawNpcSprite(
               ctx,
-              npcImgsRef.current[npc.key],
-              npcImgsRef.current[npc.backKey],
-              npcShadowsRef.current[npc.key],
-              npcShadowsRef.current[npc.backKey],
+              npcRigsRef.current[npc.key],
+              npcRigsRef.current[npc.backKey],
               ns.x,
               ns.y,
               npc.facing,
