@@ -441,11 +441,11 @@ function drawCampusModel(
   modelImg: HTMLImageElement | null,
   _modelShadow: HTMLCanvasElement | null,
 ) {
-  // Exact 4x2 isometric rectangular display table centered in the atrium (tiles col-3..col, row-1..row)
-  const inset = 0.12
-  const c0 = col - 3 + inset
+  // Fuller 5x3 isometric rectangular display table in the North Plaza (tiles col-4..col, row-2..row)
+  const inset = 0.14
+  const c0 = col - 4 + inset
   const c1 = col + 1 - inset
-  const r0 = row - 1 + inset
+  const r0 = row - 2 + inset
   const r1 = row + 1 - inset
 
   const fN = isoToScreen(c0, r0)
@@ -531,10 +531,10 @@ function drawCampusModel(
   ctx.stroke()
 
   // Inner museum display mat inset (exact parallel isometric rectangle)
-  const mN = isoToScreen(c0 + 0.16, r0 + 0.16)
-  const mE = isoToScreen(c1 - 0.16, r0 + 0.16)
-  const mS = isoToScreen(c1 - 0.16, r1 - 0.16)
-  const mW = isoToScreen(c0 + 0.16, r1 - 0.16)
+  const mN = isoToScreen(c0 + 0.18, r0 + 0.18)
+  const mE = isoToScreen(c1 - 0.18, r0 + 0.18)
+  const mS = isoToScreen(c1 - 0.18, r1 - 0.18)
+  const mW = isoToScreen(c0 + 0.18, r1 - 0.18)
   ctx.fillStyle = "#d9d0be"
   ctx.beginPath()
   ctx.moveTo(mN.x, mN.y - tableH)
@@ -547,18 +547,17 @@ function drawCampusModel(
   ctx.lineWidth = 1.1
   ctx.stroke()
 
-  // 5. Miniature 3-block campus diorama with exact isometric affine alignment:
-  // Maps BOTH diorama base edges (m1=+0.187, m2=-0.766) to exact museum isometric slopes (±38/54 = ±0.704)
-  // while keeping vertical building lines 100% upright (c=0, d=1)!
+  // 5. Miniature 3-block campus diorama with fuller, truer building proportions (a/d = 0.88, wider blocks!)
+  // while keeping the isometric angle aligned cleanly to the 5x3 tabletop and verticals 100% straight
   if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
 
-  const scale = 0.59
-  const a = 0.677 * scale
-  const b = 0.2895 * scale
-  const d = scale
-  // Align diorama frontmost base vertex (230, 151) cleanly centered inside the inner mat
-  const anchorX = mS.x + 2
-  const anchorY = mS.y - tableH - 3
+  const scale = 0.72
+  const a = 0.74 * scale
+  const b = 0.32 * scale
+  const d = 0.84 * scale
+  // Center the diorama cleanly on the 5x3 display mat
+  const anchorX = mS.x + 8
+  const anchorY = mS.y - tableH - 8
   const tx = anchorX - a * 230
   const ty = anchorY - (b * 230 + d * 151)
 
