@@ -441,11 +441,11 @@ function drawCampusModel(
   modelImg: HTMLImageElement | null,
   _modelShadow: HTMLCanvasElement | null,
 ) {
-  // Fuller 5x3 isometric rectangular display table in the North Plaza (tiles col-4..col, row-2..row)
-  const inset = 0.14
-  const c0 = col - 4 + inset
+  // Compact 3x2 isometric rectangular display table in the North Plaza (tiles col-2..col, row-1..row)
+  const inset = 0.12
+  const c0 = col - 2 + inset
   const c1 = col + 1 - inset
-  const r0 = row - 2 + inset
+  const r0 = row - 1 + inset
   const r1 = row + 1 - inset
 
   const fN = isoToScreen(c0, r0)
@@ -453,28 +453,28 @@ function drawCampusModel(
   const fS = isoToScreen(c1, r1)
   const fW = isoToScreen(c0, r1)
 
-  const tableH = 26
-  const rimH = 9
+  const tableH = 22
+  const rimH = 7
   const tN = { x: fN.x, y: fN.y - tableH }
   const tE = { x: fE.x, y: fE.y - tableH }
   const tS = { x: fS.x, y: fS.y - tableH }
   const tW = { x: fW.x, y: fW.y - tableH }
 
-  // 1. Cast floor shadow under the rectangular museum table
+  // 1. Cast floor shadow under the compact museum table
   ctx.save()
   ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
   ctx.beginPath()
-  ctx.moveTo(fN.x + 8, fN.y + 4)
-  ctx.lineTo(fE.x + 12, fE.y + 6)
-  ctx.lineTo(fS.x + 10, fS.y + 6)
-  ctx.lineTo(fW.x + 6, fW.y + 4)
+  ctx.moveTo(fN.x + 6, fN.y + 3)
+  ctx.lineTo(fE.x + 10, fE.y + 5)
+  ctx.lineTo(fS.x + 8, fS.y + 5)
+  ctx.lineTo(fW.x + 5, fW.y + 3)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
 
   // 2. Four pixel-shaded walnut wooden legs grounded exactly on the 4 floor corners
   const drawLeg = (px: number, py: number, dark = false) => {
-    const lw = 7
+    const lw = 6
     const lh = tableH - rimH + 2
     const x = Math.round(px - lw / 2)
     const y = Math.round(py - lh)
@@ -485,14 +485,14 @@ function drawCampusModel(
     ctx.fillStyle = dark ? "#5b3a24" : "#875938"
     ctx.fillRect(x + 1, y, 2, lh)
     ctx.strokeStyle = OUTLINE
-    ctx.lineWidth = 1.2
+    ctx.lineWidth = 1.1
     ctx.strokeRect(x, y, lw, lh)
   }
 
   drawLeg(fN.x, fN.y + 2, true)
-  drawLeg(fW.x + 5, fW.y - 1)
-  drawLeg(fE.x - 5, fE.y - 1)
-  drawLeg(fS.x, fS.y - 3)
+  drawLeg(fW.x + 4, fW.y - 1)
+  drawLeg(fE.x - 4, fE.y - 1)
+  drawLeg(fS.x, fS.y - 2)
 
   // 3. Wooden tabletop apron (left-front and right-front faces)
   ctx.fillStyle = "#6c4529"
@@ -504,7 +504,7 @@ function drawCampusModel(
   ctx.closePath()
   ctx.fill()
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.4
+  ctx.lineWidth = 1.3
   ctx.stroke()
 
   ctx.fillStyle = "#4d2f1b"
@@ -527,14 +527,14 @@ function drawCampusModel(
   ctx.closePath()
   ctx.fill()
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.5
+  ctx.lineWidth = 1.4
   ctx.stroke()
 
   // Inner museum display mat inset (exact parallel isometric rectangle)
-  const mN = isoToScreen(c0 + 0.18, r0 + 0.18)
-  const mE = isoToScreen(c1 - 0.18, r0 + 0.18)
-  const mS = isoToScreen(c1 - 0.18, r1 - 0.18)
-  const mW = isoToScreen(c0 + 0.18, r1 - 0.18)
+  const mN = isoToScreen(c0 + 0.14, r0 + 0.14)
+  const mE = isoToScreen(c1 - 0.14, r0 + 0.14)
+  const mS = isoToScreen(c1 - 0.14, r1 - 0.14)
+  const mW = isoToScreen(c0 + 0.14, r1 - 0.14)
   ctx.fillStyle = "#d9d0be"
   ctx.beginPath()
   ctx.moveTo(mN.x, mN.y - tableH)
@@ -544,20 +544,17 @@ function drawCampusModel(
   ctx.closePath()
   ctx.fill()
   ctx.strokeStyle = "#5c3b23"
-  ctx.lineWidth = 1.1
+  ctx.lineWidth = 1.0
   ctx.stroke()
 
-  // 5. Miniature 3-block campus diorama with fuller, truer building proportions (a/d = 0.88, wider blocks!)
-  // while keeping the isometric angle aligned cleanly to the 5x3 tabletop and verticals 100% straight
+  // 5. Compact, wider-proportioned 3-block campus diorama centered cleanly on the 3x2 tabletop
   if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
 
-  const scale = 0.72
-  const a = 0.74 * scale
-  const b = 0.32 * scale
-  const d = 0.84 * scale
-  // Center the diorama cleanly on the 5x3 display mat
-  const anchorX = mS.x + 8
-  const anchorY = mS.y - tableH - 8
+  const a = 0.31
+  const b = 0.142
+  const d = 0.31
+  const anchorX = mS.x + 6
+  const anchorY = mS.y - tableH - 6
   const tx = anchorX - a * 230
   const ty = anchorY - (b * 230 + d * 151)
 

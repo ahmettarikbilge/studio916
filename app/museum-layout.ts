@@ -156,19 +156,19 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Ceremonial Flagpoles side-by-side in Center Atrium (Turkish flag in front: depth 30 > 29)
-  // + Fuller 5x3 Rectangular Display Table with Campus Diorama in the North Plaza (col 14..18, row 4..6)
+  // Ceremonial Flagpoles side-by-side in Center Atrium with clean 4px cloth gap (Turkish flag to the right & in front: depth 31 > 29)
+  // + Compact 3x2 Rectangular Display Table with Campus Diorama in the North Plaza (col 16..18, row 4..5)
   // + Red Vintage Mailbox with Messenger Pigeon at Green/Red Junction (col 26, row 17)
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-itu" },
-    { col: 16, row: 14, kind: "flag-tr" },
-    { col: 18, row: 6, kind: "campus-model" },
+    { col: 17, row: 14, kind: "flag-tr" },
+    { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
-  for (let r = 4; r <= 6; r++) {
-    for (let c = 14; c <= 18; c++) {
-      if (c === 18 && r === 6) continue
+  for (let r = 4; r <= 5; r++) {
+    for (let c = 16; c <= 18; c++) {
+      if (c === 18 && r === 5) continue
       grid[r][c] = "campus-pad"
     }
   }
