@@ -79,45 +79,72 @@ function drawArticulatedBody(
     return
   }
 
-  // Smooth continuous 2-leg alternating stride from the clean Idle sprite (cell 0,0)
+  // Natural 2-segment (thigh + bent knee/calf) smaller-step stride from the clean Idle sprite (cell 0,0)
   const s = Math.sin(walkPhase)
-  const swing = s * 0.36
-  const bodyBob = -Math.abs(s) * 2.0
+  const c = Math.cos(walkPhase)
+  const bodyBob = -Math.abs(s) * 1.4
   const waistY = 88
+  const kneeY = 122
   const splitX = 79
   const ox = -drawSize / 2
   const oy = -drawSize + 4 + bodyBob
 
-  const drawLeg = (sx: number, sw: number, hipX: number, angle: number, lift: number) => {
+  const drawBentLeg = (sx: number, sw: number, hipX: number, phaseOffset: number) => {
+    const ls = Math.sin(walkPhase + phaseOffset)
+    const lc = Math.cos(walkPhase + phaseOffset)
+    // Smaller, natural thigh swing: negative = forward (+x), positive = backward (-x)
+    const thighAngle = -ls * 0.21
+    // Human knee always bends backward (+angle in Canvas 2D), peaking during swing-through & push-off
+    const kneeBend = Math.max(0.03, (lc * 0.5 + 0.5) * 0.34 + Math.max(0, -ls) * 0.16)
+    const hipLift = Math.max(0, lc) * 1.2
+
     const px = ox + hipX * scale
-    const py = oy + waistY * scale - lift
+    const py = oy + waistY * scale - hipLift
+    const thighLen = (kneeY - waistY) * scale
+
     ctx.save()
     ctx.translate(px, py)
-    ctx.rotate(angle)
+    ctx.rotate(thighAngle)
+
+    // Upper leg (hip to knee, with subtle overlap so no seam appears)
     ctx.drawImage(
       source,
       sx,
       waistY - 4,
       sw,
-      AVATAR_CELL - (waistY - 4),
+      kneeY - (waistY - 4) + 3,
       (sx - hipX) * scale,
       -4 * scale,
       sw * scale,
-      (AVATAR_CELL - (waistY - 4)) * scale,
+      (kneeY - (waistY - 4) + 3) * scale,
     )
+
+    // Lower leg (knee to shoe, bent naturally backward)
+    ctx.translate(0, thighLen)
+    ctx.rotate(kneeBend)
+    ctx.drawImage(
+      source,
+      sx,
+      kneeY - 3,
+      sw,
+      AVATAR_CELL - (kneeY - 3),
+      (sx - hipX) * scale,
+      -3 * scale,
+      sw * scale,
+      (AVATAR_CELL - (kneeY - 3)) * scale,
+    )
+
     ctx.restore()
   }
 
-  // Far/right leg & near/left leg swing in exact 180-degree opposition
-  const rightLift = Math.max(0, -s) * 2.2
-  const leftLift = Math.max(0, s) * 2.2
-  drawLeg(splitX, AVATAR_CELL - splitX, 86, -swing, rightLift)
-  drawLeg(0, splitX + 2, 72, swing, leftLift)
+  // Right (far) leg and left (near) leg in exact 180-degree natural opposition
+  drawBentLeg(splitX, AVATAR_CELL - splitX, 86, Math.PI)
+  drawBentLeg(0, splitX + 2, 72, 0)
 
-  // Upper body (torso, cardigan, sunglasses, arms) with natural subtle sway
+  // Upper body (torso, cardigan, sunglasses, arms) with gentle natural sway
   ctx.save()
   ctx.translate(ox + 80 * scale, oy + waistY * scale)
-  ctx.rotate(s * 0.032)
+  ctx.rotate(s * 0.022 + c * 0.008)
   ctx.drawImage(
     source,
     0,
@@ -760,9 +787,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         p.idleTime += dt
       }
 
-      // Determine grounded pose: continuous 2-leg articulated walk, idle standing, or thinking in front of wall
+      // Determine grounded pose: natural bent-knee smaller-step walk, idle standing, or thinking in front of wall
       let pose: AvatarPose = "idle"
-      const walkPhase = p.dist * Math.PI * 2.5
+      const walkPhase = p.dist * Math.PI * 3.1
       if (walking && moved > 0.0005) {
         pose = "walk"
       } else {
