@@ -76,16 +76,16 @@ type GuestbookNote = {
 
 type NpcAgent = {
   key: string
-  kind: "faculty" | "student"
+  role: "admire" | "chat" | "tea"
   col: number
   row: number
   flip: boolean
+  restFlip: boolean
   path: { col: number; row: number }[]
   wait: number
   speed: number
   dist: number
   phase: number
-  chatSlot?: number
 }
 
 type Facing = "se" | "sw" | "ne" | "nw"
@@ -1876,11 +1876,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       hm.src = "/hermes-statue.png"
       hermesImgRef.current = hm
     }
-    // Load all 23 anonymous faculty sprites + 8 chatting student sprites
-    const npcKeys: string[] = []
-    for (let i = 1; i <= 23; i++) npcKeys.push(`faculty-${String(i).padStart(2, "0")}`)
-    for (let i = 1; i <= 8; i++) npcKeys.push(`student-${String(i).padStart(2, "0")}`)
-    for (const key of npcKeys) {
+    // Load all 23 anonymous faculty sprites (students removed for now per user request)
+    for (let i = 1; i <= 23; i++) {
+      const key = `faculty-${String(i).padStart(2, "0")}`
       if (!npcImgsRef.current[key]) {
         const im = new Image()
         im.onload = () => {
@@ -1892,46 +1890,77 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     }
     if (npcsRef.current.length === 0) {
       const agents: NpcAgent[] = []
-      // 8 chatting students stationed around the 5 bistro tables in the NE reception lounge
-      const studentSpots: [number, number, boolean, number][] = [
-        [30.55, 7.25, false, 0],
-        [31.75, 7.65, true, 0],
-        [29.55, 10.25, false, 1],
-        [30.75, 10.65, true, 1],
-        [31.55, 9.55, false, 2],
-        [30.55, 4.35, false, 3],
-        [31.75, 4.65, true, 3],
-        [31.55, 6.45, false, 2],
+      // 1) Quiet 2-3 person faculty conversation clusters (fiskos) in Atrium, North Plaza & South Wing (7 faculty)
+      const chatSpots: [number, number, boolean][] = [
+        [13.6, 16.3, false],
+        [14.7, 15.9, true],
+        [14.1, 17.0, false],
+        [14.8, 7.4, false],
+        [15.9, 7.1, true],
+        [15.8, 22.3, false],
+        [16.9, 22.0, true],
       ]
-      studentSpots.forEach(([col, row, flip, chatSlot], idx) => {
+      // 2) Calm tea & cookie reception lounge around the bistro tables (4 faculty)
+      const teaSpots: [number, number, boolean][] = [
+        [30.45, 7.25, false],
+        [31.75, 7.6, true],
+        [29.55, 10.25, false],
+        [30.55, 4.4, false],
+      ]
+
+      let fIdx = 0
+      for (const [col, row, flip] of chatSpots) {
+        fIdx++
         agents.push({
-          key: `student-${String(idx + 1).padStart(2, "0")}`,
-          kind: "student",
+          key: `faculty-${String(fIdx).padStart(2, "0")}`,
+          role: "chat",
           col,
           row,
           flip,
+          restFlip: flip,
           path: [],
-          wait: 999,
-          speed: 0,
+          wait: 28 + (fIdx % 5) * 9,
+          speed: 0.54 + (fIdx % 3) * 0.06,
           dist: 0,
-          phase: idx * 1.17,
-          chatSlot,
+          phase: fIdx * 1.13,
         })
-      })
-      // All 23 faculty members calmly strolling across all wings and admiring artworks (zero names!)
-      for (let i = 0; i < 23; i++) {
-        const slot = map.slots[(i * 7 + 3) % map.slots.length]
+      }
+      for (const [col, row, flip] of teaSpots) {
+        fIdx++
         agents.push({
-          key: `faculty-${String(i + 1).padStart(2, "0")}`,
-          kind: "faculty",
+          key: `faculty-${String(fIdx).padStart(2, "0")}`,
+          role: "tea",
+          col,
+          row,
+          flip,
+          restFlip: flip,
+          path: [],
+          wait: 32 + (fIdx % 4) * 10,
+          speed: 0.52 + (fIdx % 3) * 0.05,
+          dist: 0,
+          phase: fIdx * 1.37,
+        })
+      }
+      // 3) Remaining 12 faculty calmly admiring exhibition panels across all 3 wings
+      let slotCursor = 0
+      while (fIdx < 23) {
+        fIdx++
+        const slot = map.slots[(slotCursor * 3 + 2) % map.slots.length]
+        slotCursor++
+        // Turn toward the panel wall (facing "E" wall is to screen-left -> flip true; "S" wall is to screen-right -> flip false)
+        const faceWall = slot.facing === "E"
+        agents.push({
+          key: `faculty-${String(fIdx).padStart(2, "0")}`,
+          role: "admire",
           col: slot.viewCol + 0.5,
           row: slot.viewRow + 0.5,
-          flip: i % 2 === 1,
+          flip: faceWall,
+          restFlip: faceWall,
           path: [],
-          wait: 1.5 + (i % 7) * 1.1,
-          speed: 1.15 + (i % 4) * 0.12,
+          wait: 10 + (slotCursor % 6) * 5.5,
+          speed: 0.55 + (fIdx % 4) * 0.05,
           dist: 0,
-          phase: i * 0.85,
+          phase: fIdx * 0.91,
         })
       }
       npcsRef.current = agents
@@ -2170,38 +2199,60 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
       }
 
-      // Calm autonomous strolling AI for the 23 anonymous faculty visitors
+      // Calm, unhurried museum choreography for the 23 anonymous faculty visitors:
+      // Most stand quietly admiring artworks, chatting in small 2-3 person groups, or enjoying tea;
+      // at most 4 stroll slowly across the gallery at any given moment.
       const npcs = npcsRef.current
+      let activeWalkers = 0
+      for (let i = 0; i < npcs.length; i++) {
+        if (npcs[i].path.length > 0) activeWalkers++
+      }
       for (let i = 0; i < npcs.length; i++) {
         const npc = npcs[i]
-        if (npc.kind !== "faculty") continue
         if (npc.path.length > 0) {
           const next = npc.path[0]
           const dx = next.col - npc.col
           const dy = next.row - npc.row
           const dist = Math.hypot(dx, dy)
-          if (dist <= npc.speed * dt + 0.04) {
+          if (dist <= npc.speed * dt + 0.035) {
             npc.col = next.col
             npc.row = next.row
             npc.path.shift()
             if (npc.path.length === 0) {
-              npc.wait = 4.5 + ((i * 1.7 + t) % 6.5)
+              npc.flip = npc.restFlip
+              npc.wait = 18 + ((i * 3.1 + t) % 18)
+              activeWalkers = Math.max(0, activeWalkers - 1)
             }
           } else {
             const step = npc.speed * dt
             npc.col += (dx / dist) * step
             npc.row += (dy / dist) * step
             npc.dist += step
+            // Turn cleanly in the horizontal walking direction on screen
             const screenDx = dx - dy
-            if (Math.abs(screenDx) > 0.01) npc.flip = screenDx < 0
+            if (Math.abs(screenDx) > 0.005) {
+              npc.flip = screenDx < 0
+            }
           }
         } else {
           npc.wait -= dt
-          if (npc.wait <= 0 && map.slots.length > 0) {
-            const pick = map.slots[Math.floor(Math.random() * map.slots.length)]
-            const route = findPath(map.grid, npc.col, npc.row, pick.viewCol, pick.viewRow)
-            if (route.length > 0) npc.path = route
-            else npc.wait = 3.5
+          if (npc.wait <= 0) {
+            // Keep chat/tea groups mostly calm; only let up to 4 people stroll at once
+            if (activeWalkers >= 4 || (npc.role !== "admire" && Math.random() > 0.25)) {
+              npc.wait = 12 + (i % 6) * 3.5
+            } else if (map.slots.length > 0) {
+              // Pick a nearby or interesting artwork panel so strolls are natural & calm
+              const pick = map.slots[Math.floor(Math.random() * map.slots.length)]
+              const route = findPath(map.grid, npc.col, npc.row, pick.viewCol, pick.viewRow)
+              if (route.length > 0 && route.length <= 18) {
+                npc.path = route
+                npc.restFlip = pick.facing === "E"
+                npc.role = "admire"
+                activeWalkers++
+              } else {
+                npc.wait = 9 + (i % 5) * 2
+              }
+            }
           }
         }
       }
@@ -2339,10 +2390,11 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         if (layerNpcs) {
           for (const npc of layerNpcs) {
             const ns = isoToScreen(npc.col, npc.row)
-            const isWalking = npc.kind === "faculty" && npc.path.length > 0
+            const isWalking = npc.path.length > 0
             const showChat =
-              npc.kind === "student" &&
-              Math.sin(t * 0.85 + npc.phase * 1.9) > 0.52
+              !isWalking &&
+              (npc.role === "chat" || npc.role === "tea") &&
+              Math.sin(t * 0.55 + npc.phase * 1.7) > 0.68
             drawNpcSprite(
               ctx,
               npcImgsRef.current[npc.key],
@@ -2351,7 +2403,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               ns.y,
               npc.flip,
               isWalking,
-              npc.dist * Math.PI * 3.1,
+              npc.dist * Math.PI * 2.1,
               t,
               npc.phase,
               showChat,
