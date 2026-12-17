@@ -6,7 +6,7 @@ export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
 export const SPAWN = { col: 16.5, row: 17.2 }
-export const MAILBOX = { col: 26, row: 17, viewCol: 26, viewRow: 18 }
+export const MAILBOX = { col: 28, row: 18, viewCol: 28, viewRow: 19 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
