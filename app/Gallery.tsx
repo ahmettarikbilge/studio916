@@ -10,17 +10,19 @@ function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
       style={{ flexShrink: 0 }}
     >
-      <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="0.8" />
-      <rect x="2.5" y="9.5" width="4.5" height="12" rx="0.8" />
-      <rect x="9.75" y="2.5" width="4.5" height="19" rx="0.8" />
-      <rect x="17" y="2.5" width="4.5" height="4.5" rx="0.8" />
-      <rect x="17" y="9.5" width="4.5" height="12" rx="0.8" />
+      {/* Solid monochrome (dark/navy parts of the emblem) */}
+      <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="0.8" fill="currentColor" />
+      <rect x="9.75" y="2.5" width="4.5" height="19" rx="0.8" fill="currentColor" />
+      <rect x="17" y="2.5" width="4.5" height="4.5" rx="0.8" fill="currentColor" />
+      {/* Outlined / light-tinted monochrome (yellow parts of the emblem) */}
+      <rect x="2.5" y="9.5" width="4.5" height="12" rx="0.8" fill="currentColor" fillOpacity="0.2" />
+      <rect x="17" y="9.5" width="4.5" height="12" rx="0.8" fill="currentColor" fillOpacity="0.2" />
     </svg>
   )
 }
