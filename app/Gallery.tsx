@@ -1450,52 +1450,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       hitBoxesRef.current = hitBoxes
       ctx.restore()
 
-      // Draw translucent floating virtual joystick in screen space when active
-      if (joystickRef.current.active) {
-        const js = joystickRef.current
-        const maxR = 46
-        const dx = js.currX - js.originX
-        const dy = js.currY - js.originY
-        const dist = Math.hypot(dx, dy)
-        const clamped = Math.min(maxR, dist)
-        const kx = dist > 0.001 ? js.originX + (dx / dist) * clamped : js.originX
-        const ky = dist > 0.001 ? js.originY + (dy / dist) * clamped : js.originY
-
-        ctx.save()
-        // Outer base ring
-        ctx.fillStyle = "rgba(11, 16, 26, 0.36)"
-        ctx.strokeStyle = "rgba(255, 209, 146, 0.55)"
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.arc(js.originX, js.originY, maxR, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-
-        // Subtle inner guide ring
-        ctx.strokeStyle = "rgba(255, 209, 146, 0.2)"
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.arc(js.originX, js.originY, maxR * 0.5, 0, Math.PI * 2)
-        ctx.stroke()
-
-        // Directional ticks (N, E, S, W)
-        ctx.fillStyle = "rgba(255, 209, 146, 0.5)"
-        ctx.fillRect(js.originX - 1.5, js.originY - maxR + 5, 3, 5)
-        ctx.fillRect(js.originX - 1.5, js.originY + maxR - 10, 3, 5)
-        ctx.fillRect(js.originX - maxR + 5, js.originY - 1.5, 5, 3)
-        ctx.fillRect(js.originX + maxR - 10, js.originY - 1.5, 5, 3)
-
-        // Thumb knob
-        ctx.fillStyle = "rgba(255, 209, 146, 0.82)"
-        ctx.strokeStyle = "#0e121a"
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.arc(kx, ky, 18, 0, Math.PI * 2)
-        ctx.fill()
-        ctx.stroke()
-        ctx.restore()
-      }
-
       raf = requestAnimationFrame(render)
     }
 
