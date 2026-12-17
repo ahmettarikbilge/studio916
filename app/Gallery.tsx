@@ -116,10 +116,12 @@ type NpcRig = {
   rightLegShadow: HTMLCanvasElement
   w: number
   h: number
-  waistY: number
+  hipY: number
   kneeY: number
   leftHipX: number
   rightHipX: number
+  leftKneeX: number
+  rightKneeX: number
 }
 
 function makeSilhouette(img: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement {
@@ -139,8 +141,9 @@ function makeSilhouette(img: HTMLImageElement | HTMLCanvasElement): HTMLCanvasEl
 function buildNpcRig(img: HTMLImageElement): NpcRig {
   const w = img.naturalWidth
   const h = img.naturalHeight
-  const waistY = Math.round(h * 0.54)
-  const kneeY = Math.round(h * 0.76)
+  const hipY = Math.round(h * 0.56)
+  const kneeY = Math.round(h * 0.77)
+  const hipTuck = 6 // tuck leg top deeply behind torso/jacket so hip NEVER detaches
 
   const srcCanvas = document.createElement("canvas")
   srcCanvas.width = w
@@ -150,16 +153,20 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
   const srcData = sctx.getImageData(0, 0, w, h)
   const px = srcData.data
 
-  // Scan each row from waist to feet to find exact per-row leg runs and gap (zero stray threads!)
+  // Scan each row from hip to feet to find exact per-row leg runs, gap, hip centers & knee centers
   type Run = { x0: number; x1: number }
   const rowRuns: Run[][] = new Array(h)
   const rowSplit: number[] = new Array(h).fill(-1)
-  let leftSum = 0
-  let leftCnt = 0
-  let rightSum = 0
-  let rightCnt = 0
+  let lHipSum = 0
+  let lHipCnt = 0
+  let rHipSum = 0
+  let rHipCnt = 0
+  let lKneeSum = 0
+  let lKneeCnt = 0
+  let rKneeSum = 0
+  let rKneeCnt = 0
 
-  for (let y = waistY - 2; y < h; y++) {
+  for (let y = Math.max(0, hipY - hipTuck); y < h; y++) {
     const runs: Run[] = []
     let x = 0
     while (x < w) {
@@ -173,34 +180,43 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
     }
     rowRuns[y] = runs
 
-    // Filter out hanging hands/cuffs at the extreme outer edges near waist height
+    // Filter out hanging hands/cuffs at the extreme outer edges near hip height
     const legRuns =
       y < Math.round(h * 0.67) && runs.length > 2
         ? runs.filter((r) => !(r.x1 < w * 0.24 || r.x0 > w * 0.76))
         : runs
 
     if (legRuns.length >= 2) {
-      // Pick the two largest runs closest to center as left leg & right leg
       const sorted = [...legRuns].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0)).slice(0, 2)
       sorted.sort((a, b) => a.x0 - b.x0)
       const [L, R] = sorted
       rowSplit[y] = Math.round((L.x1 + R.x0) / 2)
-      if (y >= Math.round(h * 0.62) && y <= Math.round(h * 0.86)) {
-        leftSum += (L.x0 + L.x1) / 2
-        leftCnt++
-        rightSum += (R.x0 + R.x1) / 2
-        rightCnt++
+      const lc = (L.x0 + L.x1) / 2
+      const rc = (R.x0 + R.x1) / 2
+      if (y >= Math.round(h * 0.58) && y <= Math.round(h * 0.70)) {
+        lHipSum += lc
+        lHipCnt++
+        rHipSum += rc
+        rHipCnt++
+      }
+      if (y >= Math.round(h * 0.72) && y <= Math.round(h * 0.82)) {
+        lKneeSum += lc
+        lKneeCnt++
+        rKneeSum += rc
+        rKneeCnt++
       }
     }
   }
 
-  const defaultSplit = leftCnt > 0 && rightCnt > 0 ? Math.round((leftSum / leftCnt + rightSum / rightCnt) / 2) : Math.round(w * 0.5)
-  const leftHipX = leftCnt > 0 ? Math.round(leftSum / leftCnt) : Math.round(w * 0.38)
-  const rightHipX = rightCnt > 0 ? Math.round(rightSum / rightCnt) : Math.round(w * 0.62)
+  const leftKneeX = lKneeCnt > 0 ? lKneeSum / lKneeCnt : w * 0.37
+  const rightKneeX = rKneeCnt > 0 ? rKneeSum / rKneeCnt : w * 0.63
+  const leftHipX = lHipCnt > 0 ? lHipSum / lHipCnt : leftKneeX
+  const rightHipX = rHipCnt > 0 ? rHipSum / rHipCnt : rightKneeX
+  const defaultSplit = Math.round((leftHipX + rightHipX) / 2)
 
-  // Fill any merged hip/skirt rows with nearest known split (bottom-up first, then top-down)
+  // Fill any merged hip/skirt rows with nearest known split (bottom-up)
   let lastValid = defaultSplit
-  for (let y = h - 1; y >= waistY - 2; y--) {
+  for (let y = h - 1; y >= Math.max(0, hipY - hipTuck); y--) {
     if (rowSplit[y] >= 0) lastValid = rowSplit[y]
     else rowSplit[y] = lastValid
   }
@@ -226,7 +242,6 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
   for (let y = 0; y < h; y++) {
     const split = rowSplit[y] >= 0 ? rowSplit[y] : defaultSplit
     const runs = rowRuns[y] ?? []
-    // Detect outer hand/cuff runs near waist so fingers never detach onto rotating legs
     const isOuterHandX = (x: number) => {
       if (y >= Math.round(h * 0.67) || runs.length <= 2) return false
       for (const r of runs) {
@@ -241,10 +256,11 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
       const idx = (y * w + x) * 4
       if (px[idx + 3] === 0) continue
 
-      if (y <= waistY + 2) {
+      // Torso covers everything down to hipY + 3 so the jacket/belt sits cleanly over the hip sockets
+      if (y <= hipY + 3) {
         copyPx(torsoL.imgData.data, idx)
       }
-      if (y >= waistY - 2) {
+      if (y >= hipY - hipTuck) {
         if (isOuterHandX(x)) {
           copyPx(torsoL.imgData.data, idx)
         } else if (x < split) {
@@ -271,10 +287,12 @@ function buildNpcRig(img: HTMLImageElement): NpcRig {
     rightLegShadow: makeSilhouette(rightL.c),
     w,
     h,
-    waistY,
+    hipY,
     kneeY,
     leftHipX,
     rightHipX,
+    leftKneeX,
+    rightKneeX,
   }
 }
 
@@ -1549,7 +1567,7 @@ function drawNpcSprite(
   const targetW = targetH * aspect
   const s = walking ? Math.sin(walkPhase) : 0
   const c = walking ? Math.cos(walkPhase) : 0
-  const bob = walking ? -Math.abs(s) * 1.3 : Math.sin(time * 2.0 + phase) * 0.4
+  const bob = walking ? -Math.abs(s) * 0.9 : Math.sin(time * 2.0 + phase) * 0.4
 
   const drawBody = (isShadow: boolean) => {
     const prevSmooth = ctx.imageSmoothingEnabled
@@ -1562,66 +1580,79 @@ function drawNpcSprite(
       return
     }
 
-    // Per-row cleanly separated leg layers -> ZERO stray threads/kırçıl between legs or hands!
-    const { w: sw, h: sh, waistY, kneeY, leftHipX, rightHipX } = rig
+    // Connected 2-bone skeletal rig: exact hip socket & exact knee pivot with generous overlap (ZERO detachment!)
+    const { w: sw, h: sh, hipY, kneeY, leftHipX, rightHipX, leftKneeX, rightKneeX } = rig
     const scaleX = targetW / sw
     const scaleY = targetH / sh
     const ox = -targetW / 2
     const oy = -targetH + 4 + bob
+    const hipTuck = 6
+    const kneeOverlap = 5
 
-    const drawBentLeg = (legLayer: HTMLCanvasElement, hipX: number, phaseOffset: number) => {
+    const drawBentLeg = (
+      legLayer: HTMLCanvasElement,
+      hipX: number,
+      kneeX: number,
+      phaseOffset: number,
+    ) => {
       const ls = Math.sin(walkPhase + phaseOffset)
       const lc = Math.cos(walkPhase + phaseOffset)
-      // Negative = forward (+x), positive = backward (-x); kneeBend ALWAYS positive (natural backward knee bend!)
-      const thighAngle = -ls * 0.22
-      const kneeBend = Math.max(0.03, (lc * 0.5 + 0.5) * 0.36 + Math.max(0, -ls) * 0.18)
-      const hipLift = Math.max(0, lc) * 1.3
+      // Calm, grounded museum stride: thigh swings smoothly around fixed hip socket (no floating hipLift!)
+      const thighAngle = -ls * 0.2
+      // Knee bends smoothly backward (+angle) during swing-through & push-off, stays straight on stance
+      const kneeBend = Math.max(0.02, (lc * 0.5 + 0.5) * 0.28 + Math.max(0, -ls) * 0.12)
 
       const px = ox + hipX * scaleX
-      const py = oy + waistY * scaleY - hipLift
-      const thighLen = (kneeY - waistY) * scaleY
+      const py = oy + hipY * scaleY
+      const thighDx = (kneeX - hipX) * scaleX
+      const thighDy = (kneeY - hipY) * scaleY
+
+      const thighTop = Math.max(0, hipY - hipTuck)
+      const thighBot = Math.min(sh, kneeY + kneeOverlap)
+      const shinTop = Math.max(0, kneeY - kneeOverlap)
 
       ctx.save()
+      // 1. Anchor firmly at exact hip socket (tucked 6px behind torso hem)
       ctx.translate(px, py)
       ctx.rotate(thighAngle)
-      // Upper leg (hip to knee)
       ctx.drawImage(
         legLayer,
         0,
-        waistY - 2,
+        thighTop,
         sw,
-        kneeY - (waistY - 2) + 2,
+        thighBot - thighTop,
         -hipX * scaleX,
-        -2 * scaleY,
+        (thighTop - hipY) * scaleY,
         targetW,
-        (kneeY - (waistY - 2) + 2) * scaleY,
+        (thighBot - thighTop) * scaleY,
       )
-      // Lower leg (knee to shoe, bent naturally backward)
-      ctx.translate(0, thighLen)
+
+      // 2. Anchor firmly at exact knee center (5px overlap on both thigh & shin -> zero crack!)
+      ctx.translate(thighDx, thighDy)
       ctx.rotate(kneeBend)
       ctx.drawImage(
         legLayer,
         0,
-        kneeY - 2,
+        shinTop,
         sw,
-        sh - (kneeY - 2),
-        -hipX * scaleX,
-        -2 * scaleY,
+        sh - shinTop,
+        -kneeX * scaleX,
+        (shinTop - kneeY) * scaleY,
         targetW,
-        (sh - (kneeY - 2)) * scaleY,
+        (sh - shinTop) * scaleY,
       )
       ctx.restore()
     }
 
-    // Both far leg and near leg articulate cleanly in 180-degree natural opposition
-    drawBentLeg(isShadow ? rig.rightLegShadow : rig.rightLeg, rightHipX, Math.PI)
-    drawBentLeg(isShadow ? rig.leftLegShadow : rig.leftLeg, leftHipX, 0)
+    // Far leg drawn behind near leg in exact 180-degree natural opposition
+    drawBentLeg(isShadow ? rig.rightLegShadow : rig.rightLeg, rightHipX, rightKneeX, Math.PI)
+    drawBentLeg(isShadow ? rig.leftLegShadow : rig.leftLeg, leftHipX, leftKneeX, 0)
 
-    // Upper body + arms/hands with gentle natural sway
+    // Upper body + jacket hem drawn OVER the tucked hip sockets with gentle natural sway
     const torsoLayer = isShadow ? rig.torsoShadow : rig.torso
     ctx.save()
-    ctx.translate(ox + (sw * 0.5) * scaleX, oy + waistY * scaleY)
-    ctx.rotate(s * 0.02 + c * 0.008)
+    ctx.translate(ox + (sw * 0.5) * scaleX, oy + hipY * scaleY)
+    ctx.rotate(s * 0.018 + c * 0.006)
     ctx.drawImage(
       torsoLayer,
       0,
@@ -1629,7 +1660,7 @@ function drawNpcSprite(
       sw,
       sh,
       -(sw * 0.5) * scaleX,
-      -waistY * scaleY,
+      -hipY * scaleY,
       targetW,
       targetH,
     )
