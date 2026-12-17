@@ -2803,9 +2803,43 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
       }
 
-      // Calm, rotating museum choreography for the 23 anonymous faculty visitors:
-      // Up to 10 stroll slowly in turns (turning cleanly in all 4 directions), while the rest admire artworks or chat quietly.
+      // Calm, rotating museum choreography for the 24 anonymous faculty & leadership visitors:
+      // Up to 10 stroll slowly in turns, standing side-by-side at artworks & politely steering around each other and the player.
       const npcs = npcsRef.current
+      const isFloor = (c: number, r: number) => map.grid[Math.floor(r)]?.[Math.floor(c)] === "floor"
+      const pickArtworkSpot = (slot: PanelSlot, self: NpcAgent): { col: number; row: number } | null => {
+        const candidates =
+          slot.facing === "S"
+            ? [
+                { col: slot.viewCol + 0.5, row: slot.viewRow + 0.5 },
+                { col: slot.viewCol + 0.16, row: slot.viewRow + 0.55 },
+                { col: slot.viewCol + 0.84, row: slot.viewRow + 0.55 },
+              ]
+            : [
+                { col: slot.viewCol + 0.5, row: slot.viewRow + 0.5 },
+                { col: slot.viewCol + 0.55, row: slot.viewRow + 0.16 },
+                { col: slot.viewCol + 0.55, row: slot.viewRow + 0.84 },
+              ]
+        for (const cand of candidates) {
+          if (!isFloor(cand.col, cand.row)) continue
+          let occupied = false
+          for (const other of npcs) {
+            if (other === self) continue
+            const target = other.path.length > 0 ? other.path[other.path.length - 1] : other
+            if (Math.hypot(other.col - cand.col, other.row - cand.row) < 0.58) {
+              occupied = true
+              break
+            }
+            if (Math.hypot(target.col - cand.col, target.row - cand.row) < 0.55) {
+              occupied = true
+              break
+            }
+          }
+          if (!occupied) return cand
+        }
+        return null
+      }
+
       let activeWalkers = 0
       for (let i = 0; i < npcs.length; i++) {
         if (npcs[i].path.length > 0) activeWalkers++
@@ -2817,7 +2851,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           const dx = next.col - npc.col
           const dy = next.row - npc.row
           const dist = Math.hypot(dx, dy)
-          if (dist <= npc.speed * dt + 0.035) {
+          if (dist <= npc.speed * dt + 0.04) {
             npc.col = next.col
             npc.row = next.row
             npc.path.shift()
@@ -2840,17 +2874,75 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             if (activeWalkers >= 10) {
               npc.wait = 5 + (i % 5) * 2.2
             } else if (map.slots.length > 0) {
-              const pick = map.slots[Math.floor(Math.random() * map.slots.length)]
-              const route = findPath(map.grid, npc.col, npc.row, pick.viewCol, pick.viewRow)
-              if (route.length > 0 && route.length <= 22) {
-                npc.path = route
-                npc.restFacing = pick.facing === "S" ? "ne" : "nw"
-                npc.role = "admire"
-                activeWalkers++
-              } else {
-                npc.wait = 6 + (i % 4) * 2
+              let assigned = false
+              for (let tries = 0; tries < 5; tries++) {
+                const pick = map.slots[Math.floor(Math.random() * map.slots.length)]
+                const spot = pickArtworkSpot(pick, npc)
+                if (!spot) continue
+                const route = findPath(map.grid, npc.col, npc.row, pick.viewCol, pick.viewRow)
+                if (route.length > 0 && route.length <= 22) {
+                  route[route.length - 1] = spot
+                  npc.path = route
+                  npc.restFacing = pick.facing === "S" ? "ne" : "nw"
+                  npc.role = "admire"
+                  activeWalkers++
+                  assigned = true
+                  break
+                }
+              }
+              if (!assigned) {
+                npc.wait = 5 + (i % 4) * 2
               }
             }
+          }
+        }
+      }
+
+      // Real-time personal-space separation so characters never overlap or walk through each other / the player
+      const minSep = 0.64
+      const tryNudge = (agent: NpcAgent, ox: number, oy: number) => {
+        const nc = agent.col + ox
+        const nr = agent.row + oy
+        if (isFloor(nc, nr)) {
+          agent.col = nc
+          agent.row = nr
+        } else if (isFloor(nc, agent.row)) {
+          agent.col = nc
+        } else if (isFloor(agent.col, nr)) {
+          agent.row = nr
+        }
+      }
+      for (let i = 0; i < npcs.length; i++) {
+        const a = npcs[i]
+        // 1) Steer NPC smoothly around the main player
+        const pdx = a.col - p.col
+        const pdy = a.row - p.row
+        const pdist = Math.hypot(pdx, pdy)
+        if (pdist < minSep) {
+          const ang = pdist > 0.001 ? Math.atan2(pdy, pdx) : a.phase
+          const push = Math.min(0.06, (minSep - pdist) * dt * 5.2)
+          tryNudge(a, Math.cos(ang) * push, Math.sin(ang) * push)
+        }
+        // 2) Keep personal space between every pair of NPCs (walkers curve around standers)
+        for (let j = i + 1; j < npcs.length; j++) {
+          const b = npcs[j]
+          const dx = a.col - b.col
+          const dy = a.row - b.row
+          const d = Math.hypot(dx, dy)
+          if (d < minSep) {
+            const ang = d > 0.001 ? Math.atan2(dy, dx) : (i * 1.7 + j * 0.9)
+            const ux = Math.cos(ang)
+            const uy = Math.sin(ang)
+            const push = Math.min(0.055, (minSep - d) * dt * 4.8)
+            const aWalk = a.path.length > 0
+            const bWalk = b.path.length > 0
+            const wA = aWalk && !bWalk ? 0.85 : !aWalk && bWalk ? 0.15 : 0.5
+            const wB = 1 - wA
+            // Add subtle lateral curve for walkers so they glide neatly around standing viewers
+            const curveA = aWalk && !bWalk ? 0.35 * push : 0
+            const curveB = bWalk && !aWalk ? 0.35 * push : 0
+            tryNudge(a, ux * push * wA - uy * curveA, uy * push * wA + ux * curveA)
+            tryNudge(b, -ux * push * wB + uy * curveB, -uy * push * wB - ux * curveB)
           }
         }
       }
@@ -2988,47 +3080,57 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
 
         const layerNpcs = npcsByDepth.get(depth)
-        if (layerNpcs) {
-          for (const npc of layerNpcs) {
-            const ns = isoToScreen(npc.col, npc.row)
-            const isWalking = npc.path.length > 0
-            const showBubble =
-              !isWalking &&
-              (npc.role === "chat" || npc.role === "tea" || npc.role === "admire") &&
-              Math.sin(t * 0.45 + npc.phase * 1.9) > 0.72
-            drawNpcSprite(
-              ctx,
-              npcRigsRef.current[npc.key],
-              npcRigsRef.current[npc.backKey],
-              ns.x,
-              ns.y,
-              npc.facing,
-              isWalking,
-              npc.dist * Math.PI * 3.0,
-              t,
-              npc.phase,
-              showBubble,
-            )
+        const drawPlayerHere = !playerDrawn && depth === playerDepth
+        if (layerNpcs || drawPlayerHere) {
+          const actors: { sortKey: number; npc?: NpcAgent; isPlayer?: boolean }[] = []
+          if (layerNpcs) {
+            for (const npc of layerNpcs) actors.push({ sortKey: npc.col + npc.row, npc })
           }
-        }
-
-        if (!playerDrawn && depth === playerDepth) {
-          drawAvatarSprite(
-            ctx,
-            frontAvatarRef.current,
-            backAvatarRef.current,
-            frontShadowRef.current,
-            backShadowRef.current,
-            frontAvatarRigRef.current,
-            backAvatarRigRef.current,
-            pScreen.x,
-            pScreen.y,
-            p.facing,
-            pose,
-            walkPhase,
-            t,
-          )
-          playerDrawn = true
+          if (drawPlayerHere) {
+            actors.push({ sortKey: p.col + p.row, isPlayer: true })
+            playerDrawn = true
+          }
+          actors.sort((a, b) => a.sortKey - b.sortKey)
+          for (const actor of actors) {
+            if (actor.isPlayer) {
+              drawAvatarSprite(
+                ctx,
+                frontAvatarRef.current,
+                backAvatarRef.current,
+                frontShadowRef.current,
+                backShadowRef.current,
+                frontAvatarRigRef.current,
+                backAvatarRigRef.current,
+                pScreen.x,
+                pScreen.y,
+                p.facing,
+                pose,
+                walkPhase,
+                t,
+              )
+            } else if (actor.npc) {
+              const npc = actor.npc
+              const ns = isoToScreen(npc.col, npc.row)
+              const isWalking = npc.path.length > 0
+              const showBubble =
+                !isWalking &&
+                (npc.role === "chat" || npc.role === "tea" || npc.role === "admire") &&
+                Math.sin(t * 0.45 + npc.phase * 1.9) > 0.72
+              drawNpcSprite(
+                ctx,
+                npcRigsRef.current[npc.key],
+                npcRigsRef.current[npc.backKey],
+                ns.x,
+                ns.y,
+                npc.facing,
+                isWalking,
+                npc.dist * Math.PI * 3.0,
+                t,
+                npc.phase,
+                showBubble,
+              )
+            }
+          }
         }
       }
       if (!playerDrawn) {
