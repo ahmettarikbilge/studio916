@@ -160,8 +160,8 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   // + Compact 3x2 Rectangular Display Table with Campus Diorama in the North Plaza (col 16..18, row 4..5)
   // + Red Vintage Mailbox with Messenger Pigeon at Green/Red Junction (col 26, row 17)
   const decor: MuseumMap["decor"] = [
-    { col: 15, row: 14, kind: "flag-itu" },
-    { col: 16, row: 13, kind: "flag-tr" },
+    { col: 15, row: 14, kind: "flag-tr" },
+    { col: 16, row: 13, kind: "flag-itu" },
     { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
   ]
