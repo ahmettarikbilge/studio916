@@ -1680,8 +1680,8 @@ function buildWelcomeBannerCanvas(): HTMLCanvasElement {
   ctx.setLineDash([])
 
   // 3. Handwritten exhibition typography with clear hierarchy
-  const titleText = "Dijital Mecrada İçerik Tasarımı"
-  const subText = "Dönem sonu sergimize hoş geldiniz"
+  const titleText = "Dönem Sonu Sergimize Hoş Geldiniz"
+  const subText = "dijital medyada içerik tasarımı"
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
 
