@@ -175,11 +175,11 @@ select.filter{width:auto;font-size:14px}
 .galleryWingTag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#f3e5c7;border-left:2px solid var(--gold);padding-left:8px}
 .galleryControls{display:flex;align-items:center;gap:6px}
 .galleryControls .secondary{background:#0b101ad6;border:1px solid #ffffff1f;min-width:40px;padding:0 10px}
-.galleryWings{position:absolute;top:calc(68px + var(--top));left:14px;right:14px;display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;z-index:2;scrollbar-width:none}
-.galleryWings::-webkit-scrollbar{display:none}
-.wingBtn{flex-shrink:0;min-height:34px;padding:0 11px;border-radius:999px;background:#0b101acc;border:1px solid #ffffff1f;color:#d6dce6;font-size:12px;font-weight:600;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.galleryWings{position:absolute;top:calc(62px + var(--top));left:12px;right:12px;display:flex;gap:5px;z-index:2;flex-wrap:nowrap}
+.wingBtn{flex:1 1 0;min-width:0;min-height:30px;padding:0 7px;gap:5px;border-radius:999px;background:#0b101acc;border:1px solid #ffffff1f;color:#d6dce6;font-size:11px;font-weight:600;white-space:nowrap;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .wingBtn.active{border-color:var(--gold);color:var(--gold);background:#161d2be8}
-.wingDot{width:8px;height:8px;border-radius:50%;border:1px solid #ffffff55;flex-shrink:0}
+.wingDot{width:7px;height:7px;border-radius:50%;border:1px solid #ffffff55;flex-shrink:0}
+@media(min-width:600px){.wingBtn{flex:0 0 auto;padding:0 12px;font-size:12px;min-height:34px}}
 .galleryBottom{position:absolute;left:14px;right:14px;bottom:calc(16px + var(--bottom));display:flex;justify-content:center;pointer-events:none;z-index:2}
 .galleryHint{background:#0b101ad9;border:1px solid #ffffff1c;color:#e5e9f0;font-size:13px;font-weight:500;padding:10px 16px;border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:inline-flex;align-items:center;gap:7px;max-width:94%;text-align:center}
 .galleryPrompt{pointer-events:auto;border-radius:999px;padding:0 20px;box-shadow:0 10px 32px #00000080}

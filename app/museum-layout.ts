@@ -42,7 +42,7 @@ export const WINGS: Record<WingId, WingTheme> = {
   medya: {
     id: "medya",
     label: "Medya ve İletişim",
-    short: "Medya",
+    short: "Bölüm A",
     dept: "Medya ve İletişim",
     wallFront: "#263c59",
     wallSide: "#1b2c44",
@@ -56,7 +56,7 @@ export const WINGS: Record<WingId, WingTheme> = {
   halkla: {
     id: "halkla",
     label: "Halkla İlişkiler ve Reklamcılık",
-    short: "Halkla İlişkiler",
+    short: "Bölüm B",
     dept: "Halkla İlişkiler ve Reklamcılık",
     wallFront: "#6e2e32",
     wallSide: "#512024",
@@ -70,7 +70,7 @@ export const WINGS: Record<WingId, WingTheme> = {
   gorsel: {
     id: "gorsel",
     label: "Görsel İletişim Tasarımı",
-    short: "Görsel İletişim",
+    short: "Bölüm C",
     dept: "Görsel İletişim Tasarımı",
     wallFront: "#2b4d44",
     wallSide: "#1e3932",
