@@ -374,10 +374,11 @@ function drawCampusModel(
   modelImg: HTMLImageElement | null,
   modelShadow: HTMLCanvasElement | null,
 ) {
-  const c = isoToScreen(col + 0.5, row + 0.55)
+  // Anchor centered along col-1.5 (tiles 11..14) flush in front of the horizontal blue wall (row-1)
+  const c = isoToScreen(col - 1.4, row + 0.85)
   if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
 
-  const w = 136
+  const w = 148
   const h = w * (modelImg.naturalHeight / modelImg.naturalWidth)
 
   if (modelShadow) {
@@ -385,13 +386,13 @@ function drawCampusModel(
     ctx.translate(c.x + 6, c.y + 4)
     ctx.globalAlpha = 0.22
     ctx.transform(1, 0, 0.42, 0.26, 0, 0)
-    ctx.drawImage(modelShadow, -w / 2, -h + 10, w, h)
+    ctx.drawImage(modelShadow, -w / 2, -h + 8, w, h)
     ctx.restore()
   }
 
   const prevSmooth = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(modelImg, Math.round(c.x - w / 2), Math.round(c.y - h + 14), Math.round(w), Math.round(h))
+  ctx.drawImage(modelImg, Math.round(c.x - w / 2), Math.round(c.y - h + 10), Math.round(w), Math.round(h))
   ctx.imageSmoothingEnabled = prevSmooth
 }
 

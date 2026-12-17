@@ -155,14 +155,16 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Side-by-side Ceremonial Flagpoles in the Center Atrium + Miniature Campus Model flush against the horizontal blue wall (row=9, col=11..13):
+  // Side-by-side Ceremonial Flagpoles in the Center Atrium + Miniature Campus Model flush & parallel against blue wall (row=9, col=11..14):
+  // Placed on depth-front tile (14, 10) [depth 24 > wall (14,9) depth 23] so zero wall tiles ever clip over it!
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-itu" },
     { col: 17, row: 13, kind: "flag-tr" },
-    { col: 12, row: 10, kind: "campus-model" },
+    { col: 14, row: 10, kind: "campus-model" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
   grid[10][11] = "campus-pad"
+  grid[10][12] = "campus-pad"
   grid[10][13] = "campus-pad"
 
   // 40 unobstructed exhibition panels (14 Medya + 13 Halkla + 13 Görsel)
