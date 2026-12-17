@@ -1017,6 +1017,274 @@ function drawMailboxWithPigeon(
   return { cx: bx + 2, cy: by - 28, rx: 28, ry: 34 }
 }
 
+function drawSamovarTable(ctx: CanvasRenderingContext2D, col: number, row: number, time: number) {
+  // 1x1 square white-cloth reception table with boiling 2-tap cylindrical semaver, teapot, sugar, coffee & stacked cups
+  const inset = 0.08
+  const c0 = col + inset
+  const c1 = col + 1 - inset
+  const r0 = row + inset
+  const r1 = row + 1 - inset
+  const tableH = 22
+
+  const fN = isoToScreen(c0, r0)
+  const fE = isoToScreen(c1, r0)
+  const fS = isoToScreen(c1, r1)
+  const fW = isoToScreen(c0, r1)
+  const tN = { x: fN.x, y: fN.y - tableH }
+  const tE = { x: fE.x, y: fE.y - tableH }
+  const tS = { x: fS.x, y: fS.y - tableH }
+  const tW = { x: fW.x, y: fW.y - tableH }
+
+  // 1. Floor shadow
+  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
+  ctx.beginPath()
+  ctx.moveTo(fN.x + 5, fN.y + 3)
+  ctx.lineTo(fE.x + 8, fE.y + 4)
+  ctx.lineTo(fS.x + 6, fS.y + 4)
+  ctx.lineTo(fW.x + 4, fW.y + 3)
+  ctx.closePath()
+  ctx.fill()
+
+  // 2. Floor-length draped white tablecloth (left-front & right-front sides + subtle cloth pleats)
+  ctx.fillStyle = "#e5e1d7"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.moveTo(tW.x, tW.y)
+  ctx.lineTo(tS.x, tS.y)
+  ctx.lineTo(fS.x, fS.y - 1)
+  ctx.lineTo(fW.x, fW.y - 1)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = "#d0cabd"
+  ctx.beginPath()
+  ctx.moveTo(tS.x, tS.y)
+  ctx.lineTo(tE.x, tE.y)
+  ctx.lineTo(fE.x, fE.y - 1)
+  ctx.lineTo(fS.x, fS.y - 1)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Subtle vertical cloth pleat lines
+  ctx.strokeStyle = "rgba(110, 104, 92, 0.35)"
+  ctx.lineWidth = 1
+  for (const frac of [0.32, 0.68]) {
+    const lx = tW.x + (tS.x - tW.x) * frac
+    const ly = tW.y + (tS.y - tW.y) * frac
+    ctx.beginPath()
+    ctx.moveTo(lx, ly + 2)
+    ctx.lineTo(lx, ly + tableH - 2)
+    ctx.stroke()
+    const rx = tS.x + (tE.x - tS.x) * frac
+    const ry = tS.y + (tE.y - tS.y) * frac
+    ctx.beginPath()
+    ctx.moveTo(rx, ry + 2)
+    ctx.lineTo(rx, ry + tableH - 2)
+    ctx.stroke()
+  }
+
+  // White square tabletop
+  ctx.fillStyle = "#f7f5ef"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.moveTo(tN.x, tN.y)
+  ctx.lineTo(tE.x, tE.y)
+  ctx.lineTo(tS.x, tS.y)
+  ctx.lineTo(tW.x, tW.y)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  const cx = (tN.x + tS.x) / 2
+  const cy = (tN.y + tS.y) / 2
+
+  // 3. Cylindrical 2-tap stainless-steel Turkish semaver (center-back of table)
+  const sx = Math.round(cx - 1)
+  const sy = Math.round(cy - 2)
+  const sw = 15
+  const sh = 19
+
+  // Black base ring + drip tray
+  ctx.fillStyle = "#242934"
+  ctx.beginPath()
+  ctx.ellipse(sx, sy + 1, sw / 2 + 1.5, 4.2, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Cylindrical chrome body
+  ctx.fillStyle = "#c4ccd8"
+  ctx.fillRect(sx - sw / 2, sy - sh, sw, sh)
+  ctx.fillStyle = "#eef3fa"
+  ctx.fillRect(sx - sw / 2 + 2, sy - sh, 4, sh)
+  ctx.fillStyle = "#8791a2"
+  ctx.fillRect(sx + sw / 2 - 4, sy - sh, 4, sh)
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.1
+  ctx.strokeRect(sx - sw / 2, sy - sh, sw, sh)
+
+  // Bottom curved rim + top elliptical lid
+  ctx.fillStyle = "#a4aebd"
+  ctx.beginPath()
+  ctx.ellipse(sx, sy, sw / 2, 3.2, 0, 0, Math.PI)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.fillStyle = "#dfe6f0"
+  ctx.beginPath()
+  ctx.ellipse(sx, sy - sh, sw / 2, 3.4, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // Two black/chrome side taps (2 musluklu)
+  ctx.fillStyle = "#1b202a"
+  ctx.fillRect(sx - 5.5, sy - 6.5, 2.5, 4.5)
+  ctx.fillRect(sx - 6.5, sy - 6.5, 4.2, 1.8)
+  ctx.fillRect(sx + 3.0, sy - 6.5, 2.5, 4.5)
+  ctx.fillRect(sx + 2.3, sy - 6.5, 4.2, 1.8)
+
+  // Matching stainless-steel teapot (demlik) perched on top of the semaver
+  const ty = sy - sh - 1
+  ctx.fillStyle = "#cfd7e2"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.ellipse(sx, ty - 4.5, 5.6, 4.8, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  // Bright highlight on teapot
+  ctx.fillStyle = "#f4f8ff"
+  ctx.fillRect(sx - 3, ty - 7, 2.2, 4.5)
+  // Teapot spout (left) & handle (right)
+  ctx.strokeStyle = "#485160"
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(sx - 5, ty - 4)
+  ctx.lineTo(sx - 9, ty - 7.5)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(sx + 5.5, ty - 4.5, 2.8, -Math.PI / 2, Math.PI / 2)
+  ctx.stroke()
+  // Lid knob
+  ctx.fillStyle = "#1d222c"
+  ctx.fillRect(sx - 1.2, ty - 10.6, 2.4, 2)
+
+  // 4. Rising boiling steam wisps (kaynasın dursun!)
+  for (let i = 0; i < 4; i++) {
+    const phase = (time * 0.9 + i * 0.25) % 1
+    const steamX = sx - 8 + Math.sin(time * 3.2 + i * 2.1) * 2.5 + i * 1.4
+    const steamY = ty - 9 - phase * 18
+    const alpha = Math.sin(phase * Math.PI) * 0.58
+    const r = 1.8 + phase * 2.4
+    ctx.fillStyle = `rgba(240, 245, 255, ${alpha.toFixed(2)})`
+    ctx.beginPath()
+    ctx.arc(steamX, steamY, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // 5. Stacked paper/foam cups (üst üste bardaklar) on front-left of table
+  const cupX = Math.round(cx - 12)
+  const cupY = Math.round(cy + 3)
+  for (let s = 0; s < 4; s++) {
+    const y = cupY - s * 2.4
+    ctx.fillStyle = s % 2 === 0 ? "#ffffff" : "#eae6dc"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.8
+    ctx.fillRect(cupX - 2.5, y - 3, 5, 3.2)
+    ctx.strokeRect(cupX - 2.5, y - 3, 5, 3.2)
+  }
+
+  // 6. Coffee jar (kahve) + sugar bowl (şeker) on front-right of table
+  const cofX = Math.round(cx + 10)
+  const cofY = Math.round(cy + 2)
+  // Coffee jar with dark brown contents & red lid
+  ctx.fillStyle = "#4d2c19"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 0.8
+  ctx.fillRect(cofX - 2.5, cofY - 6, 5, 6)
+  ctx.strokeRect(cofX - 2.5, cofY - 6, 5, 6)
+  ctx.fillStyle = "#c92b33"
+  ctx.fillRect(cofX - 2.5, cofY - 7.5, 5, 1.8)
+  ctx.strokeRect(cofX - 2.5, cofY - 7.5, 5, 1.8)
+
+  // Sugar bowl (şekerlik) with white sugar cubes
+  const sugX = Math.round(cx + 3)
+  const sugY = Math.round(cy + 6)
+  ctx.fillStyle = "#e8ecf2"
+  ctx.beginPath()
+  ctx.ellipse(sugX, sugY, 3.5, 2.2, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = "#ffffff"
+  ctx.fillRect(sugX - 2, sugY - 2, 1.8, 1.8)
+  ctx.fillRect(sugX + 0.2, sugY - 2.2, 1.8, 1.8)
+}
+
+function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number) {
+  // Round cocktail/bistro table draped in white tablecloth with cinched museum ribbon waist
+  const c = isoToScreen(col + 0.5, row + 0.5)
+  const bx = Math.round(c.x)
+  const by = Math.round(c.y)
+  const h = 29
+
+  // Soft elliptical floor shadow
+  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
+  ctx.beginPath()
+  ctx.ellipse(bx + 5, by + 2, 14, 7, 0.15, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Hourglass white cloth skirt (flared at bottom & top, cinched at waist)
+  ctx.fillStyle = "#e3dfd6"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.moveTo(bx - 12, by - h + 3)
+  ctx.quadraticCurveTo(bx - 4, by - h * 0.45, bx - 10, by)
+  ctx.quadraticCurveTo(bx, by + 4.5, bx + 10, by)
+  ctx.quadraticCurveTo(bx + 4, by - h * 0.45, bx + 12, by - h + 3)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Shaded right half of cloth skirt for 3D roundness
+  ctx.fillStyle = "rgba(130, 122, 108, 0.24)"
+  ctx.beginPath()
+  ctx.moveTo(bx + 1, by - h + 4)
+  ctx.quadraticCurveTo(bx + 3, by - h * 0.45, bx + 2, by + 2)
+  ctx.quadraticCurveTo(bx + 7, by + 2, bx + 10, by)
+  ctx.quadraticCurveTo(bx + 4, by - h * 0.45, bx + 12, by - h + 3)
+  ctx.closePath()
+  ctx.fill()
+
+  // Subtle vertical pleat folds
+  ctx.strokeStyle = "rgba(110, 104, 92, 0.35)"
+  ctx.lineWidth = 0.9
+  ctx.beginPath()
+  ctx.moveTo(bx - 4, by - h * 0.42)
+  ctx.lineTo(bx - 5.5, by + 1)
+  ctx.moveTo(bx + 3.5, by - h * 0.42)
+  ctx.lineTo(bx + 5, by + 1)
+  ctx.stroke()
+
+  // Cinched burgundy-gold satin ribbon around waist
+  ctx.fillStyle = "#7a2c33"
+  ctx.fillRect(bx - 5.5, by - h * 0.48, 11, 2.8)
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 0.8
+  ctx.strokeRect(bx - 5.5, by - h * 0.48, 11, 2.8)
+
+  // Round isometric white tabletop
+  ctx.fillStyle = "#f8f6f0"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.ellipse(bx, by - h, 14.5, 8.6, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+}
+
 function drawFloorWallShadow(
   ctx: CanvasRenderingContext2D,
   col: number,
@@ -1668,6 +1936,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               hoverMailboxRef.current || nearMailboxRef.current,
               t,
             )
+          } else if (kind === "samovar") {
+            drawSamovarTable(ctx, c, r, t)
+          } else if (kind === "bistro") {
+            drawBistroTable(ctx, c, r)
           }
         }
 

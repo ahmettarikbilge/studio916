@@ -84,7 +84,16 @@ export const WINGS: Record<WingId, WingTheme> = {
   },
 }
 
-export type TileKind = "floor" | "wall" | "flag-tr" | "flag-itu" | "campus-model" | "campus-pad" | "mailbox"
+export type TileKind =
+  | "floor"
+  | "wall"
+  | "flag-tr"
+  | "flag-itu"
+  | "campus-model"
+  | "campus-pad"
+  | "mailbox"
+  | "samovar"
+  | "bistro"
 
 export type PanelSlot = {
   index: number
@@ -101,7 +110,11 @@ export type MuseumMap = {
   grid: TileKind[][]
   wingGrid: WingId[][]
   slots: PanelSlot[]
-  decor: { col: number; row: number; kind: "flag-tr" | "flag-itu" | "campus-model" | "mailbox" }[]
+  decor: {
+    col: number
+    row: number
+    kind: "flag-tr" | "flag-itu" | "campus-model" | "mailbox" | "samovar" | "bistro"
+  }[]
 }
 
 function wingAt(col: number, row: number): WingId {
@@ -156,14 +169,19 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Ceremonial Flagpoles side-by-side in Center Atrium with clean 4px cloth gap (Turkish flag to the right & in front: depth 31 > 29)
-  // + Compact 3x2 Rectangular Display Table with Campus Diorama in the North Plaza (col 16..18, row 4..5)
+  // Ceremonial Flagpoles side-by-side in Center Atrium
+  // + Compact 3x2 Rectangular Display Table with 3D Sutluce Campus Model in North Plaza (col 16..18, row 4..5)
   // + Red Vintage Mailbox with Messenger Pigeon at Green/Red Junction (col 26, row 17)
+  // + Exhibition Reception Lounge in NE Red Wing: 1x1 Samovar table at (29, 6) + 3 round white-cloth bistro tables
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-tr" },
     { col: 16, row: 13, kind: "flag-itu" },
     { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
+    { col: 29, row: 6, kind: "samovar" },
+    { col: 31, row: 7, kind: "bistro" },
+    { col: 30, row: 10, kind: "bistro" },
+    { col: 32, row: 9, kind: "bistro" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
   for (let r = 4; r <= 5; r++) {
