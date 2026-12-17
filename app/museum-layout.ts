@@ -208,10 +208,10 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     { wing: "medya", col: 0, row: 11, facing: "E" },
     { wing: "medya", col: 0, row: 14, facing: "E" },
     { wing: "medya", col: 2, row: 5, facing: "S" },
-    { wing: "medya", col: 10, row: 15, facing: "E" },
-    { wing: "medya", col: 10, row: 17, facing: "E" },
-    { wing: "medya", col: 6, row: 13, facing: "S" },
-    { wing: "medya", col: 8, row: 13, facing: "S" },
+    { wing: "medya", col: 10, row: 14, facing: "E" },
+    { wing: "medya", col: 10, row: 16, facing: "E" },
+    { wing: "medya", col: 5, row: 13, facing: "S" },
+    { wing: "medya", col: 7, row: 13, facing: "S" },
 
     // Halkla İlişkiler ve Reklamcılık (13 panels)
     { wing: "halkla", col: 17, row: 0, facing: "S" },
