@@ -74,6 +74,20 @@ type GuestbookNote = {
   parentId: string
 }
 
+type NpcAgent = {
+  key: string
+  kind: "faculty" | "student"
+  col: number
+  row: number
+  flip: boolean
+  path: { col: number; row: number }[]
+  wait: number
+  speed: number
+  dist: number
+  phase: number
+  chatSlot?: number
+}
+
 type Facing = "se" | "sw" | "ne" | "nw"
 
 const AVATAR_CELL = 160
@@ -1224,8 +1238,8 @@ function drawSamovarTable(ctx: CanvasRenderingContext2D, col: number, row: numbe
   ctx.fillRect(sugX + 0.2, sugY - 2.2, 1.8, 1.8)
 }
 
-function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number) {
-  // Round cocktail/bistro table draped in white tablecloth with cinched museum ribbon waist
+function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number, time: number) {
+  // Round cocktail/bistro table draped in white tablecloth with cinched ribbon + Turkish tea & cookies!
   const c = isoToScreen(col + 0.5, row + 0.5)
   const bx = Math.round(c.x)
   const by = Math.round(c.y)
@@ -1285,6 +1299,163 @@ function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number
   ctx.ellipse(bx, by - h, 14.5, 8.6, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
+
+  // Small white porcelain cookie plate (kurabiye tabağı) in center-left
+  const plX = bx - 3.5
+  const plY = by - h + 0.5
+  ctx.fillStyle = "#ffffff"
+  ctx.strokeStyle = "#9aa0ab"
+  ctx.lineWidth = 0.8
+  ctx.beginPath()
+  ctx.ellipse(plX, plY, 5.2, 2.8, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  // 3 golden-brown cookies with tiny chocolate chips
+  const cookies = [
+    [-2, -0.6],
+    [1.6, -0.8],
+    [0, 0.7],
+  ]
+  for (const [ox, oy] of cookies) {
+    ctx.fillStyle = "#c98b44"
+    ctx.beginPath()
+    ctx.ellipse(plX + ox, plY + oy, 1.8, 1.1, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = "#4d2b15"
+    ctx.fillRect(plX + ox - 0.5, plY + oy - 0.4, 1, 1)
+  }
+
+  // Two Turkish tulip tea glasses (ince belli çay bardağı) on tiny saucers
+  const cups = [
+    [bx + 5.5, by - h - 1.5],
+    [bx + 1.5, by - h + 3.2],
+  ]
+  for (let i = 0; i < cups.length; i++) {
+    const [gx, gy] = cups[i]
+    // Tiny saucer
+    ctx.fillStyle = "#eae6de"
+    ctx.strokeStyle = "#8a909c"
+    ctx.lineWidth = 0.6
+    ctx.beginPath()
+    ctx.ellipse(gx, gy, 2.8, 1.4, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    // Amber-red Turkish tea inside tulip glass
+    ctx.fillStyle = "#a82814"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.7
+    ctx.fillRect(gx - 1.4, gy - 4.2, 2.8, 4.0)
+    ctx.strokeRect(gx - 1.4, gy - 4.2, 2.8, 4.0)
+    ctx.fillStyle = "rgba(255, 255, 255, 0.55)"
+    ctx.fillRect(gx - 1.0, gy - 4.0, 0.8, 3.2)
+    // Tiny faint steam dot
+    const sp = (time * 0.8 + col + row + i * 0.5) % 1
+    ctx.fillStyle = `rgba(245, 248, 255, ${(Math.sin(sp * Math.PI) * 0.4).toFixed(2)})`
+    ctx.fillRect(gx - 0.5 + Math.sin(time * 3 + i) * 0.8, gy - 5.5 - sp * 5, 1.2, 1.2)
+  }
+}
+
+function drawNpcSprite(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement | undefined,
+  shadow: HTMLCanvasElement | undefined,
+  x: number,
+  y: number,
+  flip: boolean,
+  walking: boolean,
+  walkPhase: number,
+  time: number,
+  phase: number,
+  showChat: boolean,
+) {
+  if (!img || !img.complete || img.naturalWidth === 0) return
+  const targetH = 62
+  const aspect = img.naturalWidth / img.naturalHeight
+  const targetW = targetH * aspect
+  const sin = walking ? Math.sin(walkPhase) : 0
+  const bob = walking ? Math.abs(sin) * 1.4 : Math.sin(time * 2.1 + phase) * 0.45
+
+  // Real projected silhouette shadow
+  if (shadow) {
+    ctx.save()
+    ctx.translate(x + 2, y + 1)
+    ctx.globalAlpha = 0.25
+    ctx.transform(1, 0.2, 0.55, 0.26, 0, 0)
+    if (flip) ctx.scale(-1, 1)
+    ctx.drawImage(shadow, -targetW / 2, -targetH, targetW, targetH)
+    ctx.restore()
+  }
+
+  ctx.save()
+  ctx.translate(Math.round(x), Math.round(y))
+  if (flip) ctx.scale(-1, 1)
+  const prevSmooth = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = false
+
+  if (walking) {
+    const sw = img.naturalWidth
+    const sh = img.naturalHeight
+    const hipY = Math.round(sh * 0.56)
+    const kneeY = Math.round(sh * 0.78)
+    const midX = Math.round(sw * 0.5)
+    const hipH = (hipY / sh) * targetH
+    const thighH = ((kneeY - hipY) / sh) * targetH
+    const shinH = ((sh - kneeY) / sh) * targetH
+    const halfW = targetW / 2
+
+    const drawLeg = (isLeft: boolean, dir: number) => {
+      const sx0 = isLeft ? 0 : midX
+      const swLeg = isLeft ? midX : sw - midX
+      const dx0 = isLeft ? -halfW : 0
+      const dwLeg = (swLeg / sw) * targetW
+      const thighAngle = dir * 0.19
+      const kneeBend = dir < 0 ? Math.abs(dir) * 0.46 : dir * 0.08
+      const footLift = dir < 0 ? Math.abs(dir) * 2.4 : 0
+      const hipPivotX = isLeft ? -halfW * 0.3 : halfW * 0.3
+      const hipPivotY = -targetH + hipH - bob
+
+      ctx.save()
+      ctx.translate(hipPivotX, hipPivotY - footLift * 0.3)
+      ctx.rotate(thighAngle)
+      ctx.drawImage(img, sx0, hipY, swLeg, kneeY - hipY, dx0 - hipPivotX, 0, dwLeg, thighH + 0.6)
+      ctx.translate(0, thighH)
+      ctx.rotate(kneeBend)
+      ctx.drawImage(img, sx0, kneeY, swLeg, sh - kneeY, dx0 - hipPivotX, -0.5, dwLeg, shinH + 0.8)
+      ctx.restore()
+    }
+
+    if (sin >= 0) {
+      drawLeg(false, -sin)
+      drawLeg(true, sin)
+    } else {
+      drawLeg(true, sin)
+      drawLeg(false, -sin)
+    }
+    ctx.drawImage(img, 0, 0, sw, hipY + 3, -halfW, -targetH - bob, targetW, hipH + 1.5)
+  } else {
+    ctx.drawImage(img, Math.round(-targetW / 2), Math.round(-targetH - bob), Math.round(targetW), Math.round(targetH))
+  }
+
+  ctx.imageSmoothingEnabled = prevSmooth
+  ctx.restore()
+
+  // Subtle chat bubble for chatting students at bistro tables (never on faculty)
+  if (showChat) {
+    const bx = Math.round(x + (flip ? -10 : 10))
+    const by = Math.round(y - targetH - 9 + Math.sin(time * 3 + phase) * 1.1)
+    ctx.fillStyle = "rgba(255, 250, 240, 0.92)"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.roundRect(bx - 10, by - 7, 20, 12, 5)
+    ctx.fill()
+    ctx.stroke()
+    const step = Math.floor(time * 2.6 + phase) % 3
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i === step ? "#f6b81a" : "#6c7382"
+      ctx.fillRect(bx - 5 + i * 4, by - 2.5, 2.2, 2.2)
+    }
+  }
 }
 
 function drawHermesStatue(
@@ -1519,6 +1690,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const hermesImgRef = useRef<HTMLImageElement | null>(null)
   const hermesShadowRef = useRef<HTMLCanvasElement | null>(null)
   const placeholderImgRef = useRef<HTMLImageElement | null>(null)
+  const npcImgsRef = useRef<Record<string, HTMLImageElement>>({})
+  const npcShadowsRef = useRef<Record<string, HTMLCanvasElement>>({})
+  const npcsRef = useRef<NpcAgent[]>([])
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
@@ -1701,6 +1875,66 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       }
       hm.src = "/hermes-statue.png"
       hermesImgRef.current = hm
+    }
+    // Load all 23 anonymous faculty sprites + 8 chatting student sprites
+    const npcKeys: string[] = []
+    for (let i = 1; i <= 23; i++) npcKeys.push(`faculty-${String(i).padStart(2, "0")}`)
+    for (let i = 1; i <= 8; i++) npcKeys.push(`student-${String(i).padStart(2, "0")}`)
+    for (const key of npcKeys) {
+      if (!npcImgsRef.current[key]) {
+        const im = new Image()
+        im.onload = () => {
+          npcShadowsRef.current[key] = makeSilhouette(im)
+        }
+        im.src = `/npcs/${key}.png`
+        npcImgsRef.current[key] = im
+      }
+    }
+    if (npcsRef.current.length === 0) {
+      const agents: NpcAgent[] = []
+      // 8 chatting students stationed around the 5 bistro tables in the NE reception lounge
+      const studentSpots: [number, number, boolean, number][] = [
+        [30.55, 7.25, false, 0],
+        [31.75, 7.65, true, 0],
+        [29.55, 10.25, false, 1],
+        [30.75, 10.65, true, 1],
+        [31.55, 9.55, false, 2],
+        [30.55, 4.35, false, 3],
+        [31.75, 4.65, true, 3],
+        [31.55, 6.45, false, 2],
+      ]
+      studentSpots.forEach(([col, row, flip, chatSlot], idx) => {
+        agents.push({
+          key: `student-${String(idx + 1).padStart(2, "0")}`,
+          kind: "student",
+          col,
+          row,
+          flip,
+          path: [],
+          wait: 999,
+          speed: 0,
+          dist: 0,
+          phase: idx * 1.17,
+          chatSlot,
+        })
+      })
+      // All 23 faculty members calmly strolling across all wings and admiring artworks (zero names!)
+      for (let i = 0; i < 23; i++) {
+        const slot = map.slots[(i * 7 + 3) % map.slots.length]
+        agents.push({
+          key: `faculty-${String(i + 1).padStart(2, "0")}`,
+          kind: "faculty",
+          col: slot.viewCol + 0.5,
+          row: slot.viewRow + 0.5,
+          flip: i % 2 === 1,
+          path: [],
+          wait: 1.5 + (i % 7) * 1.1,
+          speed: 1.15 + (i % 4) * 0.12,
+          dist: 0,
+          phase: i * 0.85,
+        })
+      }
+      npcsRef.current = agents
     }
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -1936,6 +2170,42 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
       }
 
+      // Calm autonomous strolling AI for the 23 anonymous faculty visitors
+      const npcs = npcsRef.current
+      for (let i = 0; i < npcs.length; i++) {
+        const npc = npcs[i]
+        if (npc.kind !== "faculty") continue
+        if (npc.path.length > 0) {
+          const next = npc.path[0]
+          const dx = next.col - npc.col
+          const dy = next.row - npc.row
+          const dist = Math.hypot(dx, dy)
+          if (dist <= npc.speed * dt + 0.04) {
+            npc.col = next.col
+            npc.row = next.row
+            npc.path.shift()
+            if (npc.path.length === 0) {
+              npc.wait = 4.5 + ((i * 1.7 + t) % 6.5)
+            }
+          } else {
+            const step = npc.speed * dt
+            npc.col += (dx / dist) * step
+            npc.row += (dy / dist) * step
+            npc.dist += step
+            const screenDx = dx - dy
+            if (Math.abs(screenDx) > 0.01) npc.flip = screenDx < 0
+          }
+        } else {
+          npc.wait -= dt
+          if (npc.wait <= 0 && map.slots.length > 0) {
+            const pick = map.slots[Math.floor(Math.random() * map.slots.length)]
+            const route = findPath(map.grid, npc.col, npc.row, pick.viewCol, pick.viewRow)
+            if (route.length > 0) npc.path = route
+            else npc.wait = 3.5
+          }
+        }
+      }
+
       const pScreen = isoToScreen(p.col, p.row)
       cameraRef.current.x += (pScreen.x - cameraRef.current.x) * Math.min(1, dt * 6.5)
       cameraRef.current.y += (pScreen.y - 14 - cameraRef.current.y) * Math.min(1, dt * 6.5)
@@ -2008,10 +2278,17 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         ctx.stroke()
       }
 
-      // Depth-sorted walls, paintings, decor, and pixel avatar
+      // Depth-sorted walls, paintings, decor, NPCs, and pixel avatar
       const hitBoxes: HitBox[] = []
       const playerDepth = Math.floor(p.col) + Math.floor(p.row)
       let playerDrawn = false
+      const npcsByDepth = new Map<number, NpcAgent[]>()
+      for (const npc of npcs) {
+        const d = Math.max(0, Math.min(COLS + ROWS, Math.floor(npc.col) + Math.floor(npc.row)))
+        const arr = npcsByDepth.get(d)
+        if (arr) arr.push(npc)
+        else npcsByDepth.set(d, [npc])
+      }
 
       for (let depth = 0; depth <= COLS + ROWS; depth++) {
         for (let r = 0; r < ROWS; r++) {
@@ -2052,9 +2329,33 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           } else if (kind === "samovar") {
             drawSamovarTable(ctx, c, r, t)
           } else if (kind === "bistro") {
-            drawBistroTable(ctx, c, r)
+            drawBistroTable(ctx, c, r, t)
           } else if (kind === "hermes") {
             drawHermesStatue(ctx, c, r, hermesImgRef.current, hermesShadowRef.current)
+          }
+        }
+
+        const layerNpcs = npcsByDepth.get(depth)
+        if (layerNpcs) {
+          for (const npc of layerNpcs) {
+            const ns = isoToScreen(npc.col, npc.row)
+            const isWalking = npc.kind === "faculty" && npc.path.length > 0
+            const showChat =
+              npc.kind === "student" &&
+              Math.sin(t * 0.85 + npc.phase * 1.9) > 0.52
+            drawNpcSprite(
+              ctx,
+              npcImgsRef.current[npc.key],
+              npcShadowsRef.current[npc.key],
+              ns.x,
+              ns.y,
+              npc.flip,
+              isWalking,
+              npc.dist * Math.PI * 3.1,
+              t,
+              npc.phase,
+              showChat,
+            )
           }
         }
 
