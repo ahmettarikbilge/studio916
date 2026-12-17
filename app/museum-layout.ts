@@ -5,7 +5,7 @@ export const ROWS = 24
 export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
-export const SPAWN = { col: 12.5, row: 12.4 }
+export const SPAWN = { col: 12.5, row: 13.0 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
@@ -37,7 +37,7 @@ export const WINGS: Record<WingId, WingTheme> = {
     floorA: "#d8ccb8",
     floorB: "#cfc2ac",
     accent: "#ffd192",
-    waypoint: { col: 12, row: 12 },
+    waypoint: { col: 12, row: 13 },
   },
   medya: {
     id: "medya",
@@ -51,7 +51,7 @@ export const WINGS: Record<WingId, WingTheme> = {
     floorA: "#b9aa92",
     floorB: "#afa087",
     accent: "#8ec5ff",
-    waypoint: { col: 5, row: 6 },
+    waypoint: { col: 7, row: 3 },
   },
   halkla: {
     id: "halkla",
@@ -65,7 +65,7 @@ export const WINGS: Record<WingId, WingTheme> = {
     floorA: "#bfa993",
     floorB: "#b39d87",
     accent: "#ffb59e",
-    waypoint: { col: 19, row: 6 },
+    waypoint: { col: 18, row: 10 },
   },
   gorsel: {
     id: "gorsel",
@@ -79,7 +79,7 @@ export const WINGS: Record<WingId, WingTheme> = {
     floorA: "#b6b19b",
     floorB: "#aba58f",
     accent: "#9be5c8",
-    waypoint: { col: 9, row: 17 },
+    waypoint: { col: 10, row: 17 },
   },
 }
 
@@ -104,8 +104,8 @@ export type MuseumMap = {
 }
 
 function wingAt(col: number, row: number): WingId {
-  if (col >= 8 && col <= 17 && row >= 7 && row <= 14) return "atrium"
-  if (row >= 14) return "gorsel"
+  if (col >= 7 && col <= 17 && row >= 8 && row <= 14) return "atrium"
+  if (row >= 15 || (col <= 5 && row >= 12)) return "gorsel"
   if (col <= 12) return "medya"
   return "halkla"
 }
@@ -118,49 +118,38 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     Array.from({ length: COLS }, (_, c) => wingAt(c, r)),
   )
 
-  // Outer north-west (col=0) and north-east (row=0) museum walls
+  // Outer north-west (col=0) and north-east (row=0) museum perimeter walls
   for (let c = 0; c < COLS; c++) grid[0][c] = "wall"
   for (let r = 0; r < ROWS; r++) grid[r][0] = "wall"
 
-  const setWall = (c: number, r: number, wing?: WingId) => {
+  const setWall = (c: number, r: number, wing: WingId) => {
     grid[r][c] = "wall"
-    if (wing) wingGrid[r][c] = wing
+    wingGrid[r][c] = wing
   }
 
-  // Interconnected Central Atrium walls with wide 2-tile doorways on all 4 sides
-  for (let c = 8; c <= 11; c++) setWall(c, 7, "medya")
-  for (let c = 14; c <= 17; c++) setWall(c, 7, "halkla")
-  for (let r = 4; r <= 7; r++) setWall(8, r, "medya")
-  for (let r = 10; r <= 14; r++) setWall(8, r, "medya")
-  for (let r = 4; r <= 7; r++) setWall(17, r, "halkla")
-  for (let r = 10; r <= 14; r++) setWall(17, r, "halkla")
-  for (let c = 8; c <= 11; c++) setWall(c, 14, "gorsel")
-  for (let c = 14; c <= 17; c++) setWall(c, 14, "gorsel")
+  // Curatorial sightline-first gallery architecture:
+  // Every exhibition wall has 4-7 open floor tiles directly in front of it so NO artwork is ever hidden.
 
-  // Wing 1 (Medya ve İletişim): interconnected corridors
-  for (let c = 0; c <= 5; c++) setWall(c, 4, "medya")
-  for (let r = 4; r <= 7; r++) setWall(4, r, "medya")
-  for (let c = 3; c <= 8; c++) setWall(c, 10, "medya")
+  // Atrium North Gallery Wall (row=7) with a grand 3-tile central archway (col 12..14)
+  for (let c = 6; c <= 11; c++) setWall(c, 7, "medya")
+  for (let c = 15; c <= 24; c++) setWall(c, 7, "halkla")
 
-  // Wing 2 (Halkla İlişkiler ve Reklamcılık): interconnected corridors
-  for (let c = 17; c <= 22; c++) setWall(c, 4, "halkla")
-  for (let r = 4; r <= 7; r++) setWall(21, r, "halkla")
-  for (let c = 20; c <= 25; c++) setWall(c, 10, "halkla")
+  // South Gallery Wall (row=15) with a grand archway (col 17..18)
+  for (let c = 6; c <= 16; c++) setWall(c, 15, "gorsel")
+  for (let c = 19; c <= 24; c++) setWall(c, 15, "halkla")
 
-  // Wing 3 (Görsel İletişim Tasarımı): interconnected south gallery
-  for (let c = 0; c <= 6; c++) setWall(c, 16, "gorsel")
-  for (let c = 4; c <= 11; c++) setWall(c, 20, "gorsel")
-  for (let c = 14; c <= 22; c++) setWall(c, 19, "gorsel")
-  for (let r = 14; r <= 17; r++) setWall(17, r, "gorsel")
+  // South-West Pavilion Wall (row=20) — 4 full tiles south of row=15 (clear sightlines!)
+  for (let c = 6; c <= 12; c++) setWall(c, 20, "gorsel")
 
-  // Ceremonial Flagpoles in the Center Atrium (Türk Bayrağı + İstanbul Ticaret Üniversitesi)
+  // Ceremonial Flagpoles in the Center Atrium:
+  // İstanbul Ticaret Üniversitesi at back-left (11, 10), Türk Bayrağı clearly in FOREGROUND at (14, 11)
   const decor: MuseumMap["decor"] = [
-    { col: 12, row: 10, kind: "flag-tr" },
-    { col: 13, row: 10, kind: "flag-itu" },
+    { col: 11, row: 10, kind: "flag-itu" },
+    { col: 14, row: 11, kind: "flag-tr" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
 
-  // 40 exhibition panel slots (14 Medya + 13 Halkla + 13 Görsel)
+  // 40 unobstructed exhibition panels (14 Medya + 13 Halkla + 13 Görsel)
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
     // Medya ve İletişim (14 panels)
     { wing: "medya", col: 2, row: 0, facing: "S" },
@@ -168,45 +157,45 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     { wing: "medya", col: 6, row: 0, facing: "S" },
     { wing: "medya", col: 8, row: 0, facing: "S" },
     { wing: "medya", col: 10, row: 0, facing: "S" },
+    { wing: "medya", col: 12, row: 0, facing: "S" },
     { wing: "medya", col: 0, row: 2, facing: "E" },
+    { wing: "medya", col: 0, row: 4, facing: "E" },
     { wing: "medya", col: 0, row: 6, facing: "E" },
     { wing: "medya", col: 0, row: 8, facing: "E" },
     { wing: "medya", col: 0, row: 10, facing: "E" },
-    { wing: "medya", col: 0, row: 12, facing: "E" },
-    { wing: "medya", col: 2, row: 4, facing: "S" },
-    { wing: "medya", col: 5, row: 4, facing: "S" },
-    { wing: "medya", col: 5, row: 10, facing: "S" },
-    { wing: "medya", col: 7, row: 10, facing: "S" },
+    { wing: "medya", col: 7, row: 7, facing: "S" },
+    { wing: "medya", col: 9, row: 7, facing: "S" },
+    { wing: "medya", col: 11, row: 7, facing: "S" },
 
     // Halkla İlişkiler ve Reklamcılık (13 panels)
-    { wing: "halkla", col: 13, row: 0, facing: "S" },
-    { wing: "halkla", col: 15, row: 0, facing: "S" },
-    { wing: "halkla", col: 17, row: 0, facing: "S" },
-    { wing: "halkla", col: 19, row: 0, facing: "S" },
-    { wing: "halkla", col: 21, row: 0, facing: "S" },
-    { wing: "halkla", col: 23, row: 0, facing: "S" },
-    { wing: "halkla", col: 19, row: 4, facing: "S" },
-    { wing: "halkla", col: 22, row: 4, facing: "S" },
-    { wing: "halkla", col: 10, row: 7, facing: "S" },
-    { wing: "halkla", col: 15, row: 7, facing: "S" },
-    { wing: "halkla", col: 17, row: 6, facing: "E" },
-    { wing: "halkla", col: 21, row: 10, facing: "S" },
-    { wing: "halkla", col: 23, row: 10, facing: "S" },
+    { wing: "halkla", col: 14, row: 0, facing: "S" },
+    { wing: "halkla", col: 16, row: 0, facing: "S" },
+    { wing: "halkla", col: 18, row: 0, facing: "S" },
+    { wing: "halkla", col: 20, row: 0, facing: "S" },
+    { wing: "halkla", col: 22, row: 0, facing: "S" },
+    { wing: "halkla", col: 24, row: 0, facing: "S" },
+    { wing: "halkla", col: 16, row: 7, facing: "S" },
+    { wing: "halkla", col: 18, row: 7, facing: "S" },
+    { wing: "halkla", col: 20, row: 7, facing: "S" },
+    { wing: "halkla", col: 22, row: 7, facing: "S" },
+    { wing: "halkla", col: 24, row: 7, facing: "S" },
+    { wing: "halkla", col: 20, row: 15, facing: "S" },
+    { wing: "halkla", col: 22, row: 15, facing: "S" },
 
     // Görsel İletişim Tasarımı (13 panels)
-    { wing: "gorsel", col: 0, row: 14, facing: "E" },
-    { wing: "gorsel", col: 0, row: 18, facing: "E" },
-    { wing: "gorsel", col: 0, row: 20, facing: "E" },
-    { wing: "gorsel", col: 0, row: 22, facing: "E" },
-    { wing: "gorsel", col: 9, row: 14, facing: "S" },
-    { wing: "gorsel", col: 11, row: 14, facing: "S" },
-    { wing: "gorsel", col: 15, row: 14, facing: "S" },
-    { wing: "gorsel", col: 3, row: 16, facing: "S" },
-    { wing: "gorsel", col: 5, row: 16, facing: "S" },
-    { wing: "gorsel", col: 6, row: 20, facing: "S" },
+    { wing: "gorsel", col: 0, row: 13, facing: "E" },
+    { wing: "gorsel", col: 0, row: 15, facing: "E" },
+    { wing: "gorsel", col: 0, row: 17, facing: "E" },
+    { wing: "gorsel", col: 0, row: 19, facing: "E" },
+    { wing: "gorsel", col: 0, row: 21, facing: "E" },
+    { wing: "gorsel", col: 7, row: 15, facing: "S" },
+    { wing: "gorsel", col: 9, row: 15, facing: "S" },
+    { wing: "gorsel", col: 11, row: 15, facing: "S" },
+    { wing: "gorsel", col: 13, row: 15, facing: "S" },
+    { wing: "gorsel", col: 15, row: 15, facing: "S" },
+    { wing: "gorsel", col: 7, row: 20, facing: "S" },
     { wing: "gorsel", col: 9, row: 20, facing: "S" },
-    { wing: "gorsel", col: 16, row: 19, facing: "S" },
-    { wing: "gorsel", col: 20, row: 19, facing: "S" },
+    { wing: "gorsel", col: 11, row: 20, facing: "S" },
   ]
 
   const distToCenter = (c: number, r: number) =>

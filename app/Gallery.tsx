@@ -39,10 +39,24 @@ const OUTLINE = "#14161c"
 
 type AvatarPose = "idle" | "think" | "walkA" | "walkB"
 
+function makeSilhouette(img: HTMLImageElement): HTMLCanvasElement {
+  const c = document.createElement("canvas")
+  c.width = img.naturalWidth
+  c.height = img.naturalHeight
+  const sctx = c.getContext("2d")!
+  sctx.drawImage(img, 0, 0)
+  sctx.globalCompositeOperation = "source-in"
+  sctx.fillStyle = "#0a0d16"
+  sctx.fillRect(0, 0, c.width, c.height)
+  return c
+}
+
 function drawAvatarSprite(
   ctx: CanvasRenderingContext2D,
   frontSheet: HTMLImageElement | null,
   backSheet: HTMLImageElement | null,
+  frontShadow: HTMLCanvasElement | null,
+  backShadow: HTMLCanvasElement | null,
   x: number,
   y: number,
   facing: Facing,
@@ -51,24 +65,35 @@ function drawAvatarSprite(
 ) {
   const isBack = facing === "ne" || facing === "nw"
   const sheet = isBack ? backSheet : frontSheet
+  const shadowSheet = isBack ? backShadow : frontShadow
   const flip = facing === "sw" || facing === "nw" ? -1 : 1
-  const isPassing = pose === "idle" && time < 0 // unused; controlled by strideBob below
-  const bob = pose === "walkA" || pose === "walkB" ? 0 : 0
   const tilt = pose === "walkA" ? 0.028 : pose === "walkB" ? -0.028 : 0
-  void isPassing
-  void bob
 
   const cellCol = pose === "think" || pose === "walkB" ? 1 : 0
   const cellRow = pose === "walkA" || pose === "walkB" ? 1 : 0
+  const drawSize = 60
 
   ctx.save()
   ctx.translate(x, y)
 
-  // Soft grounded museum floor shadow under both feet
-  ctx.fillStyle = "rgba(12, 14, 22, 0.36)"
-  ctx.beginPath()
-  ctx.ellipse(0, 1.5, 13, 6.2, 0, 0, Math.PI * 2)
-  ctx.fill()
+  // Real projected silhouette shadow of the character's exact current pose
+  if (shadowSheet) {
+    ctx.save()
+    ctx.globalAlpha = 0.28
+    ctx.transform(flip, 0, 0.52, 0.28, 0, 2)
+    ctx.drawImage(
+      shadowSheet,
+      cellCol * AVATAR_CELL,
+      cellRow * AVATAR_CELL,
+      AVATAR_CELL,
+      AVATAR_CELL,
+      -drawSize / 2,
+      -drawSize + 4,
+      drawSize,
+      drawSize,
+    )
+    ctx.restore()
+  }
 
   ctx.save()
   ctx.rotate(tilt * flip)
@@ -77,7 +102,6 @@ function drawAvatarSprite(
   if (sheet && sheet.complete && sheet.naturalWidth > 0) {
     const prevSmooth = ctx.imageSmoothingEnabled
     ctx.imageSmoothingEnabled = false
-    const drawSize = 60
     ctx.drawImage(
       sheet,
       cellCol * AVATAR_CELL,
@@ -144,16 +168,44 @@ function drawFlagpole(
   col: number,
   row: number,
   kind: "flag-tr" | "flag-itu",
+  ticaretLogo: HTMLImageElement | null,
   time: number,
 ) {
   const c = isoToScreen(col + 0.5, row + 0.5)
   const poleH = 92
+  const fw = 48
+  const fh = 30
+  const phase = kind === "flag-tr" ? 0 : 1.4
+  const waveTip = Math.sin(time * 3.4 + 4.5 + phase) * 2.4
 
-  // Ground shadow
-  ctx.fillStyle = "rgba(12, 14, 22, 0.3)"
+  // Real projected pole + flag shadow onto the stone floor (instead of a round oval)
+  ctx.save()
+  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
+  ctx.strokeStyle = "rgba(10, 13, 22, 0.24)"
+  ctx.lineWidth = 3
+  // Pedestal cast shadow
   ctx.beginPath()
-  ctx.ellipse(c.x + 2, c.y + 3, 15, 7.5, 0, 0, Math.PI * 2)
+  ctx.moveTo(c.x - 12, c.y)
+  ctx.lineTo(c.x + 12, c.y)
+  ctx.lineTo(c.x + 19, c.y + 7)
+  ctx.lineTo(c.x - 5, c.y + 7)
+  ctx.closePath()
   ctx.fill()
+  // Angled pole shadow + fluttering flag shadow
+  const tipX = c.x + 36
+  const tipY = c.y + 18
+  ctx.beginPath()
+  ctx.moveTo(c.x + 2, c.y + 2)
+  ctx.lineTo(tipX, tipY)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(tipX - 8, tipY - 4)
+  ctx.lineTo(tipX + 12, tipY - 2 + waveTip * 0.4)
+  ctx.lineTo(tipX + 18, tipY + 6 + waveTip * 0.4)
+  ctx.lineTo(tipX - 2, tipY + 4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
 
   // Classical marble pedestal
   ctx.fillStyle = "#d8ccb8"
@@ -185,14 +237,11 @@ function drawFlagpole(
   ctx.fill()
   ctx.stroke()
 
-  // Waving flag geometry (44x28 px in smooth vertical wave slices)
-  const fw = 44
-  const fh = 28
+  // Waving flag geometry in smooth vertical wave slices
   const fx = c.x + 2
   const fy = c.y - poleH + 3
-  const slices = 11
+  const slices = 12
   const sw = fw / slices
-  const phase = kind === "flag-tr" ? 0 : 1.4
 
   const waveY = (u: number) => Math.sin(time * 3.4 + u * 4.5 + phase) * 2.4 * u
 
@@ -204,12 +253,14 @@ function drawFlagpole(
     const x1 = x0 + sw + 0.6
     const y0 = fy + waveY(u0)
     const y1 = fy + waveY(u1)
-    const shade = Math.cos(time * 3.4 + u0 * 4.5 + phase) * 14
+    const shade = Math.cos(time * 3.4 + u0 * 4.5 + phase) * 13
 
     if (kind === "flag-tr") {
       ctx.fillStyle = `rgb(${Math.min(255, 227 + shade)}, ${Math.max(0, 10 + shade * 0.3)}, ${Math.max(0, 23 + shade * 0.3)})`
     } else {
-      ctx.fillStyle = `rgb(${Math.max(0, 18 + shade * 0.5)}, ${Math.max(0, 56 + shade * 0.8)}, ${Math.min(255, 114 + shade)})`
+      // Crisp white ceremonial flag for official İstanbul Ticaret Üniversitesi logo
+      const v = Math.max(225, Math.min(255, Math.round(248 + shade * 0.7)))
+      ctx.fillStyle = `rgb(${v}, ${v}, ${Math.min(255, v + 3)})`
     }
 
     ctx.beginPath()
@@ -219,6 +270,41 @@ function drawFlagpole(
     ctx.lineTo(x0, y0 + fh)
     ctx.closePath()
     ctx.fill()
+  }
+
+  // Flag emblems
+  if (kind === "flag-tr") {
+    const wy = waveY(0.42)
+    const cx = fx + 17
+    const cy = fy + fh / 2 + wy
+    ctx.fillStyle = "#ffffff"
+    ctx.beginPath()
+    ctx.arc(cx, cy, 6.6, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = "#e30a17"
+    ctx.beginPath()
+    ctx.arc(cx + 2.2, cy, 5.2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = "#ffffff"
+    drawStar(ctx, cx + 9.4, cy, 3.5, 1.45)
+  } else {
+    // Official İstanbul Ticaret Üniversitesi logo rendered cleanly onto the waving white flag
+    const wy = waveY(0.5)
+    if (ticaretLogo && ticaretLogo.complete && ticaretLogo.naturalWidth > 0) {
+      const padX = 5
+      const padY = 4
+      ctx.drawImage(ticaretLogo, fx + padX, fy + padY + wy * 0.6, fw - padX * 2, fh - padY * 2)
+    }
+    // Thin official navy accent border along top & bottom
+    ctx.strokeStyle = "#071625"
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.moveTo(fx + 1, fy + 2)
+    for (let i = 1; i <= slices; i++) {
+      const u = i / slices
+      ctx.lineTo(fx + i * sw - 1, fy + 2 + waveY(u))
+    }
+    ctx.stroke()
   }
 
   // Flag border outline
@@ -236,49 +322,6 @@ function drawFlagpole(
   }
   ctx.closePath()
   ctx.stroke()
-
-  // Flag emblems
-  if (kind === "flag-tr") {
-    const wy = waveY(0.42)
-    const cx = fx + 15.5
-    const cy = fy + fh / 2 + wy
-    // White crescent (Hilal)
-    ctx.fillStyle = "#ffffff"
-    ctx.beginPath()
-    ctx.arc(cx, cy, 6.2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = "#e30a17"
-    ctx.beginPath()
-    ctx.arc(cx + 2.1, cy, 4.9, 0, Math.PI * 2)
-    ctx.fill()
-    // White 5-pointed star (Yıldız)
-    ctx.fillStyle = "#ffffff"
-    drawStar(ctx, cx + 8.8, cy, 3.3, 1.35)
-  } else {
-    // İstanbul Ticaret Üniversitesi gold-trimmed ceremonial flag + circular crest
-    const wy = waveY(0.5)
-    const cx = fx + fw * 0.5
-    const cy = fy + fh * 0.5 + wy
-    // Gold inner frame trim
-    ctx.strokeStyle = "#e8c468"
-    ctx.lineWidth = 1.3
-    ctx.strokeRect(fx + 3, fy + 3 + wy * 0.5, fw - 6, fh - 6)
-    // Circular university seal (outer gold ring + navy core + gold inner emblem)
-    ctx.fillStyle = "#f2cf78"
-    ctx.beginPath()
-    ctx.arc(cx, cy, 8.2, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = "#102d5c"
-    ctx.beginPath()
-    ctx.arc(cx, cy, 6.2, 0, Math.PI * 2)
-    ctx.fill()
-    // Stylized white/gold open book + dome emblem + T monogram
-    ctx.fillStyle = "#ffffff"
-    ctx.fillRect(cx - 3.6, cy - 2.6, 7.2, 1.5)
-    ctx.fillRect(cx - 0.9, cy - 2.6, 1.8, 5.8)
-    ctx.fillStyle = "#f2cf78"
-    ctx.fillRect(cx - 2.6, cy + 3.2, 5.2, 1.1)
-  }
 }
 
 function drawFloorWallShadow(
@@ -446,6 +489,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const frontAvatarRef = useRef<HTMLImageElement | null>(null)
   const backAvatarRef = useRef<HTMLImageElement | null>(null)
+  const frontShadowRef = useRef<HTMLCanvasElement | null>(null)
+  const backShadowRef = useRef<HTMLCanvasElement | null>(null)
+  const ticaretLogoRef = useRef<HTMLImageElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
@@ -458,13 +504,24 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   useEffect(() => {
     if (!frontAvatarRef.current) {
       const avF = new Image()
+      avF.onload = () => {
+        frontShadowRef.current = makeSilhouette(avF)
+      }
       avF.src = "/avatar-front.png"
       frontAvatarRef.current = avF
     }
     if (!backAvatarRef.current) {
       const avB = new Image()
+      avB.onload = () => {
+        backShadowRef.current = makeSilhouette(avB)
+      }
       avB.src = "/avatar-back.png"
       backAvatarRef.current = avB
+    }
+    if (!ticaretLogoRef.current) {
+      const logo = new Image()
+      logo.src = "/ticaret-logo.png"
+      ticaretLogoRef.current = logo
     }
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -741,7 +798,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               }
             }
           } else if (kind === "flag-tr" || kind === "flag-itu") {
-            drawFlagpole(ctx, c, r, kind, t)
+            drawFlagpole(ctx, c, r, kind, ticaretLogoRef.current, t)
           }
         }
 
@@ -750,6 +807,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             ctx,
             frontAvatarRef.current,
             backAvatarRef.current,
+            frontShadowRef.current,
+            backShadowRef.current,
             pScreen.x,
             pScreen.y,
             p.facing,
@@ -764,6 +823,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           ctx,
           frontAvatarRef.current,
           backAvatarRef.current,
+          frontShadowRef.current,
+          backShadowRef.current,
           pScreen.x,
           pScreen.y,
           p.facing,
