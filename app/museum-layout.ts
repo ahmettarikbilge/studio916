@@ -182,6 +182,8 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     { col: 31, row: 7, kind: "bistro" },
     { col: 30, row: 10, kind: "bistro" },
     { col: 32, row: 9, kind: "bistro" },
+    { col: 31, row: 4, kind: "bistro" },
+    { col: 32, row: 6, kind: "bistro" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
   for (let r = 4; r <= 5; r++) {
