@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Compass, Film, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Compass, CornerDownRight, Film, Heart, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -70,6 +70,8 @@ type GuestbookNote = {
   author: string
   message: string
   created: number
+  likes: number
+  parentId: string
 }
 
 type Facing = "se" | "sw" | "ne" | "nw"
@@ -1504,6 +1506,77 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const [noteText, setNoteText] = useState("")
   const [noteBusy, setNoteBusy] = useState(false)
   const [noteStatus, setNoteStatus] = useState("")
+  const [likedNotes, setLikedNotes] = useState<string[]>([])
+  const [activeNoteId, setActiveNoteId] = useState<string | null>(null)
+  const [replyingTo, setReplyingTo] = useState<string | null>(null)
+  const [replyAuthor, setReplyAuthor] = useState("")
+  const [replyText, setReplyText] = useState("")
+  const [replyBusy, setReplyBusy] = useState(false)
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("916-gb-likes") || "[]")
+      if (Array.isArray(saved)) setLikedNotes(saved)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  async function toggleNoteLike(id: string) {
+    const already = likedNotes.includes(id)
+    const delta: 1 | -1 = already ? -1 : 1
+    const nextLiked = already ? likedNotes.filter((x) => x !== id) : [...likedNotes, id]
+    setLikedNotes(nextLiked)
+    try {
+      localStorage.setItem("916-gb-likes", JSON.stringify(nextLiked))
+    } catch {
+      // ignore
+    }
+    setNotes((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, likes: Math.max(0, (n.likes ?? 0) + delta) } : n)),
+    )
+    try {
+      const res = await fetch("/api/guestbook", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, delta }),
+      })
+      if (res.ok) {
+        const json = (await res.json()) as { id: string; likes: number }
+        setNotes((prev) => prev.map((n) => (n.id === json.id ? { ...n, likes: json.likes } : n)))
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  async function submitReply(ev: FormEvent, parentId: string) {
+    ev.preventDefault()
+    const msg = replyText.trim()
+    if (msg.length < 2 || replyBusy) return
+    setReplyBusy(true)
+    try {
+      const res = await fetch("/api/guestbook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          author: replyAuthor.trim() || noteAuthor.trim(),
+          message: msg,
+          parentId,
+        }),
+      })
+      const json = (await res.json()) as { note?: GuestbookNote }
+      if (res.ok && json.note) {
+        setNotes((prev) => [...prev, json.note!])
+        setReplyText("")
+        setReplyingTo(null)
+      }
+    } catch {
+      // ignore
+    } finally {
+      setReplyBusy(false)
+    }
+  }
 
   async function loadGuestbook() {
     setNotesLoading(true)
@@ -2302,14 +2375,11 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             className="guestbookModal"
             role="dialog"
             aria-modal="true"
-            aria-label="Hatıra Defteri"
+            aria-label="Posta Kutusu 916"
             onClick={(ev) => ev.stopPropagation()}
           >
             <div className="guestbookTop">
-              <div>
-                <div className="guestbookStamp">POSTA KUTUSU 916 · {todayLabel}</div>
-                <h2>Hatıra Defteri</h2>
-              </div>
+              <div className="guestbookStamp">POSTA KUTUSU 916 · {todayLabel}</div>
               <button type="button" aria-label="Kapat" onClick={() => setMailboxOpen(false)}>
                 <X />
               </button>
@@ -2319,14 +2389,14 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               <input
                 type="text"
                 maxLength={48}
-                placeholder="Adın veya imzan (isteğe bağlı)"
+                placeholder="İsim"
                 value={noteAuthor}
                 onChange={(ev) => setNoteAuthor(ev.target.value)}
               />
               <textarea
                 rows={3}
                 maxLength={280}
-                placeholder="Bugünün tarihine sergi hakkında bir not düş..."
+                placeholder="Sergiden aklında kalanı, bir izini ya da güzel bir sözünü bırak..."
                 value={noteText}
                 onChange={(ev) => setNoteText(ev.target.value)}
                 required
@@ -2344,28 +2414,145 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               {noteStatus && <div className="guestbookStatus">{noteStatus}</div>}
             </form>
 
-            <div className="guestbookPool">
-              <div className="guestbookPoolTitle">
-                MESAJ HAVUZU ({notes.length})
-              </div>
-              {notesLoading && notes.length === 0 ? (
-                <p className="guestbookEmpty">Notlar yükleniyor...</p>
-              ) : notes.length === 0 ? (
-                <p className="guestbookEmpty">
-                  Henüz not bırakılmadı. Sergi hatıra defterinin ilk satırını sen yaz!
-                </p>
-              ) : (
-                notes.map((n) => (
-                  <article key={n.id} className="guestbookCard">
-                    <div className="guestbookCardMeta">
-                      <span>{n.author}</span>
-                      <time>{formatNoteDate(n.created)}</time>
-                    </div>
-                    <p>{n.message}</p>
-                  </article>
-                ))
-              )}
-            </div>
+            {(() => {
+              const topNotes = notes
+                .filter((n) => !n.parentId)
+                .sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0) || b.created - a.created)
+              const repliesByParent = new Map<string, GuestbookNote[]>()
+              for (const n of notes) {
+                if (!n.parentId) continue
+                const list = repliesByParent.get(n.parentId)
+                if (list) list.push(n)
+                else repliesByParent.set(n.parentId, [n])
+              }
+              for (const list of repliesByParent.values()) {
+                list.sort((a, b) => a.created - b.created)
+              }
+              return (
+                <div className="guestbookPool">
+                  <div className="guestbookPoolTitle">MESAJ HAVUZU ({topNotes.length})</div>
+                  {notesLoading && topNotes.length === 0 ? (
+                    <p className="guestbookEmpty">Notlar yükleniyor...</p>
+                  ) : topNotes.length === 0 ? (
+                    <p className="guestbookEmpty">
+                      Henüz not bırakılmadı. İlk satırı sen yaz!
+                    </p>
+                  ) : (
+                    topNotes.map((n) => {
+                      const replies = repliesByParent.get(n.id) ?? []
+                      const isLiked = likedNotes.includes(n.id)
+                      const isExpanded = activeNoteId === n.id || replyingTo === n.id
+                      return (
+                        <div key={n.id} className="guestbookThread">
+                          <article
+                            className="guestbookCard"
+                            onClick={() => setActiveNoteId((cur) => (cur === n.id ? null : n.id))}
+                          >
+                            <div className="guestbookCardBody">
+                              <div className="guestbookCardMeta">
+                                <span>{n.author}</span>
+                                <time>{formatNoteDate(n.created)}</time>
+                              </div>
+                              <p>{n.message}</p>
+                              {isExpanded && (
+                                <div className="guestbookCardActions">
+                                  <button
+                                    type="button"
+                                    className="guestbookReplyBtn"
+                                    onClick={(ev) => {
+                                      ev.stopPropagation()
+                                      setReplyingTo((cur) => (cur === n.id ? null : n.id))
+                                    }}
+                                  >
+                                    <CornerDownRight size={13} /> Yanıtla
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className={isLiked ? "guestbookLikeBtn liked" : "guestbookLikeBtn"}
+                              aria-label="Beğen"
+                              aria-pressed={isLiked}
+                              onClick={(ev) => {
+                                ev.stopPropagation()
+                                void toggleNoteLike(n.id)
+                              }}
+                            >
+                              <Heart size={15} fill={isLiked ? "currentColor" : "none"} />
+                              {(n.likes ?? 0) > 0 && <span>{n.likes}</span>}
+                            </button>
+                          </article>
+
+                          {replyingTo === n.id && (
+                            <form
+                              className="guestbookReplyForm"
+                              onSubmit={(ev) => submitReply(ev, n.id)}
+                              onClick={(ev) => ev.stopPropagation()}
+                            >
+                              <input
+                                type="text"
+                                maxLength={48}
+                                placeholder="İsim"
+                                value={replyAuthor}
+                                onChange={(ev) => setReplyAuthor(ev.target.value)}
+                              />
+                              <div className="guestbookReplyRow">
+                                <input
+                                  type="text"
+                                  maxLength={280}
+                                  placeholder="Yanıtını yaz..."
+                                  value={replyText}
+                                  onChange={(ev) => setReplyText(ev.target.value)}
+                                  autoFocus
+                                  required
+                                />
+                                <button
+                                  type="submit"
+                                  className="primary"
+                                  disabled={replyBusy || replyText.trim().length < 2}
+                                >
+                                  <Send size={13} />
+                                </button>
+                              </div>
+                            </form>
+                          )}
+
+                          {replies.length > 0 && (
+                            <div className="guestbookReplies">
+                              {replies.map((r) => {
+                                const rLiked = likedNotes.includes(r.id)
+                                return (
+                                  <article key={r.id} className="guestbookReplyCard">
+                                    <div className="guestbookCardBody">
+                                      <div className="guestbookCardMeta">
+                                        <span>{r.author}</span>
+                                        <time>{formatNoteDate(r.created)}</time>
+                                      </div>
+                                      <p>{r.message}</p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      className={rLiked ? "guestbookLikeBtn liked" : "guestbookLikeBtn"}
+                                      aria-label="Beğen"
+                                      aria-pressed={rLiked}
+                                      onClick={() => void toggleNoteLike(r.id)}
+                                    >
+                                      <Heart size={14} fill={rLiked ? "currentColor" : "none"} />
+                                      {(r.likes ?? 0) > 0 && <span>{r.likes}</span>}
+                                    </button>
+                                  </article>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              )
+            })()}
           </div>
         </div>
       )}

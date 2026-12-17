@@ -19,6 +19,8 @@ export const guestbook = sqliteTable("guestbook_notes", {
   author: text().notNull(),
   message: text().notNull(),
   created: integer().notNull(),
+  likes: integer().notNull().default(0),
+  parentId: text("parent_id").notNull().default(""),
 }, t => [index("guestbook_created").on(t.created)]);
 
 export const projectViews = sqliteTable("project_views", {
