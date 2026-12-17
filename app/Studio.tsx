@@ -52,12 +52,20 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  useEffect(()=>{
   const v=player.current;if(!v)return
   if(sheet||mode==='gallery')v.pause()
-  else {v.muted=!playing||muted;v.play().catch(()=>{if(v===player.current)pause(true)})}
- },[sheet,ep,s.id,mode])
+  else {
+   v.muted=muted
+   v.play().catch(()=>{
+    if(v===player.current){
+     v.muted=true
+     v.play().catch(()=>{if(v===player.current)pause(true)})
+    }
+   })
+  }
+ },[sheet,ep,s.id,mode,muted])
  useEffect(()=>{
-  if(!playing||paused||!chrome)return
-  const id=setTimeout(()=>show(false),3300);return()=>clearTimeout(id)
- },[playing,paused,chrome,ep])
+  if(paused||!chrome||sheet||mode==='gallery')return
+  const id=setTimeout(()=>show(false),2800);return()=>clearTimeout(id)
+ },[paused,chrome,sheet,mode,s.id,ep])
  function go(n:number,e=-1,d=1,animate=false,startOffset=0){
   const j=(n+feed.length)%feed.length
   if(animate&&(j!==idx||e!==ep)){
@@ -87,7 +95,6 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   else go(idx,ep+d,d,true,startOffset)
  }
  function toggle(){
-  if(!playing)return go(idx,resume)
   const v=player.current;if(!v)return
   show(true);if(v.paused)v.play().catch(()=>tell('Videoyu başlatmak için tekrar dokunun.'));else v.pause()
  }
@@ -181,7 +188,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   else go(idx)
  }
  const visible=feed.filter(a=>(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
- const controls=chrome||paused||!playing
+ const showText=chrome||paused||dragY!==0
  const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
  return mode==='gallery'?<Gallery shows={feed} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
@@ -205,35 +212,28 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  onPointerCancel={()=>{dragging.current=false;swiping.current=false;setDragY(0)}}
  onClickCapture={ev=>{if(performance.now()<skip.current)ev.stopPropagation()}}
  onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+380}}>
- <video className="film" ref={player} playsInline muted={!playing||muted} autoPlay loop={!playing} poster={poster} src={src}
- onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration);const last=read(s.id,{});if(playing&&last.ep===ep&&last.at>1&&last.at<v.duration-1)v.currentTime=last.at}}
- onTimeUpdate={ev=>{const v=ev.currentTarget;seek(v.currentTime);if(playing&&!v.ended)remember(s.id,{ep,at:v.currentTime})}}
- onPlay={()=>pause(false)} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer bölümleri deneyin.')}
- onEnded={()=>{if(!playing)return;const next=ep+1<s.episodes.length?ep+1:-1;remember(s.id,{ep:Math.max(next,0),at:0});go(idx,next)}}/>
- <div className="gradient"/>
- <button className="surface" aria-label={playing?(paused?'Oynat':'Duraklat'):'Diziyi izle'} onClick={press}/>
- {playing&&demo&&<p className="captions">{s.captions?.[ep][Math.min(Math.floor(elapsed/4),2)]}</p>}
- {playing&&paused&&<button className="bigplay" onClick={toggle} aria-label="Devam et"><Play fill="currentColor"/></button>}
- <div className={'overlay '+(!controls?'hide':'')}>
- <header>{playing?<button onClick={backFromPlayer}><Undo2 size={19}/> {fromGallery?'Sergi':'Keşfet'}</button>:<Brand/>}
- {playing?<button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{mute(!muted);remember('muted',!muted)}}>{muted?<VolumeX/>:<Volume2/>}</button>:<div className="steps">{demo?'Örnek seçki':'Keşfet'} <span>{(idx%feed.length)+1} / {feed.length}</span></div>}
+ <video className="film" ref={player} playsInline muted={muted} autoPlay loop poster={poster} src={src}
+ onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration)}}
+ onTimeUpdate={ev=>{seek(ev.currentTarget.currentTime)}}
+ onPlay={()=>pause(false)} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer eserleri deneyin.')}/>
+ <div className={'gradient '+(!showText?'fadeOut':'')}/>
+ <button className="surface" aria-label={paused?'Oynat':'Duraklat'} onClick={press}/>
+ {paused&&<button className="bigplay" onClick={toggle} aria-label="Devam et"><Play fill="currentColor"/></button>}
+ <div className="overlay">
+ <header><Brand/>
+ <div className="steps">{demo?'Örnek seçki':'Keşfet'} <span>{(idx%feed.length)+1} / {feed.length}</span></div>
  </header>
  <div className="rail">
  <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
+ <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{mute(!muted);remember('muted',!muted)}}>{muted?<VolumeX/>:<Volume2/>}</button>
  </div>
- <div className="info">
- <div className="meta">{playing?s.title+' · '+(ep+1)+'. bölüm':s.genre+'  ·  '+s.episodes.length+' bölüm'}</div>
- <h1>{playing?s.episodes[ep]:s.title}</h1>
- {!playing?<><p className="synopsis">{s.story}</p><small>{s.dept}</small></>:<div className="meter"><span>{time(elapsed)}</span><input aria-label="Video konumu" type="range" min="0" step=".1" max={duration||1} value={elapsed} onChange={ev=>{if(player.current)player.current.currentTime=Number(ev.target.value)}}/><span>{time(duration)}</span></div>}
- <div className="actions">
- {!playing?<button className="primary" onClick={()=>go(idx,resume)}><Play size={17} fill="currentColor"/>{resume?'Devam et':'İzle'}</button>:<>
- <button aria-label={paused?'Oynat':'Duraklat'} className="secondary toggle" onClick={toggle}>{paused?<Play size={18}/>:<Pause size={18}/>}</button>
- <button className="primary" onClick={()=>move(1)}>{ep===s.episodes.length-1?'Keşfet':'Sonraki'} <SkipForward size={16}/></button></>}
- <button className="secondary" onClick={()=>open('Bölümler')}><ListVideo size={19}/>Bölümler</button>
- </div>
- {!playing&&<button className="hint" onClick={()=>move(1)}><ChevronsUp size={17}/>{feed.length>1?'Yeni dizi için yukarı kaydır':'Bölümleri gör'}</button>}
+ <div className={'info '+(!showText?'fadeOut':'')}>
+ <div className="meta">{s.genre}</div>
+ <h1>{s.title}</h1>
+ <p className="synopsis">{s.story}</p>
+ <small>{s.crew} · {s.dept}</small>
  </div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
  {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
@@ -241,7 +241,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
  {sheet==='Panel'&&<><InstallApp/><Panel data={data} reload={reload} login={login} logout={logout}/></>}
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
- {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p><button className="primary wide" onClick={()=>open('Bölümler')}>Bölümleri gör</button></>}
+ {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p></>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
  {sheet==='Diziler'&&<>
  <InstallApp/><input type="search" placeholder="Dizi, tür, dönem veya ekip ara" aria-label="Ara" value={query} onChange={ev=>search(ev.target.value)}/><select aria-label="Akademik bölüm" value={dept} onChange={ev=>filter(ev.target.value)}><option value="">Tüm akademik bölümler</option>{departments.map(d=><option key={d}>{d}</option>)}</select>
