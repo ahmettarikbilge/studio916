@@ -5,7 +5,7 @@ export const ROWS = 30
 export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
-export const SPAWN = { col: 16.0, row: 16.5 }
+export const SPAWN = { col: 16.5, row: 17.2 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
@@ -37,7 +37,7 @@ export const WINGS: Record<WingId, WingTheme> = {
     floorA: "#d8ccb8",
     floorB: "#cfc2ac",
     accent: "#ffd192",
-    waypoint: { col: 16, row: 16 },
+    waypoint: { col: 16, row: 17 },
   },
   medya: {
     id: "medya",
@@ -155,17 +155,20 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Side-by-side Ceremonial Flagpoles in the Center Atrium + Miniature Campus Model flush & parallel against blue wall (row=9, col=11..14):
-  // Placed on depth-front tile (14, 10) [depth 24 > wall (14,9) depth 23] so zero wall tiles ever clip over it!
+  // Centerpiece Square Display Table (3x3 tiles: col 15..17, row 13..15) with diagonal Campus Diorama
+  // + Symmetric Flanking Ceremonial Flagpoles behind its left and right corners (depth 27 < table front depth 32)
   const decor: MuseumMap["decor"] = [
-    { col: 15, row: 14, kind: "flag-itu" },
-    { col: 17, row: 13, kind: "flag-tr" },
-    { col: 14, row: 10, kind: "campus-model" },
+    { col: 13, row: 14, kind: "flag-itu" },
+    { col: 16, row: 11, kind: "flag-tr" },
+    { col: 17, row: 15, kind: "campus-model" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
-  grid[10][11] = "campus-pad"
-  grid[10][12] = "campus-pad"
-  grid[10][13] = "campus-pad"
+  for (let r = 13; r <= 15; r++) {
+    for (let c = 15; c <= 17; c++) {
+      if (c === 17 && r === 15) continue
+      grid[r][c] = "campus-pad"
+    }
+  }
 
   // 40 unobstructed exhibition panels (14 Medya + 13 Halkla + 13 Görsel)
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [

@@ -277,28 +277,28 @@ function drawFlagpole(
   time: number,
 ) {
   const c = isoToScreen(col + 0.5, row + 0.5)
-  const poleH = 132
-  const fw = 68
-  const fh = 42
+  const poleH = 98
+  const fw = 48
+  const fh = 30
   const phase = kind === "flag-tr" ? 0 : 1.5
-  const waveTip = Math.sin(time * 3.2 + 4.5 + phase) * 3.0
+  const waveTip = Math.sin(time * 3.2 + 4.5 + phase) * 2.4
 
   // Real projected angled pole + waving flag shadow onto the stone floor (no pedestal)
   ctx.save()
   ctx.fillStyle = "rgba(10, 13, 22, 0.2)"
   ctx.strokeStyle = "rgba(10, 13, 22, 0.24)"
-  ctx.lineWidth = 3
-  const tipX = c.x + 54
-  const tipY = c.y + 26
+  ctx.lineWidth = 2.4
+  const tipX = c.x + 40
+  const tipY = c.y + 20
   ctx.beginPath()
   ctx.moveTo(c.x + 1, c.y)
   ctx.lineTo(tipX, tipY)
   ctx.stroke()
   ctx.beginPath()
-  ctx.moveTo(tipX - 14, tipY - 7)
-  ctx.lineTo(tipX + 18, tipY - 3 + waveTip * 0.45)
-  ctx.lineTo(tipX + 26, tipY + 10 + waveTip * 0.45)
-  ctx.lineTo(tipX - 6, tipY + 6)
+  ctx.moveTo(tipX - 10, tipY - 5)
+  ctx.lineTo(tipX + 14, tipY - 2 + waveTip * 0.45)
+  ctx.lineTo(tipX + 20, tipY + 8 + waveTip * 0.45)
+  ctx.lineTo(tipX - 4, tipY + 5)
   ctx.closePath()
   ctx.fill()
   ctx.restore()
@@ -306,36 +306,36 @@ function drawFlagpole(
   // Small metallic floor socket directly flush with the stone floor (no raised pedestal)
   ctx.fillStyle = "#5d6472"
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.2
-  ctx.fillRect(c.x - 4, c.y - 3, 8, 4)
-  ctx.strokeRect(c.x - 4, c.y - 3, 8, 4)
+  ctx.lineWidth = 1.1
+  ctx.fillRect(c.x - 3.5, c.y - 2.5, 7, 3.5)
+  ctx.strokeRect(c.x - 3.5, c.y - 2.5, 7, 3.5)
 
   // Tall pixel-shaded steel/brass pole directly from the floor
   ctx.fillStyle = "#c8cdd6"
-  ctx.fillRect(c.x - 2.5, c.y - poleH, 5, poleH - 1)
+  ctx.fillRect(c.x - 2, c.y - poleH, 4, poleH - 1)
   ctx.fillStyle = "#eef1f6"
-  ctx.fillRect(c.x - 1.5, c.y - poleH, 1.5, poleH - 1)
+  ctx.fillRect(c.x - 1.2, c.y - poleH, 1.3, poleH - 1)
   ctx.fillStyle = "#8a919e"
-  ctx.fillRect(c.x + 1, c.y - poleH, 1.5, poleH - 1)
+  ctx.fillRect(c.x + 0.8, c.y - poleH, 1.2, poleH - 1)
   ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.3
-  ctx.strokeRect(c.x - 2.5, c.y - poleH, 5, poleH - 1)
+  ctx.lineWidth = 1.2
+  ctx.strokeRect(c.x - 2, c.y - poleH, 4, poleH - 1)
 
   // Golden finial sphere at top
   ctx.fillStyle = "#f2cb6e"
   ctx.beginPath()
-  ctx.arc(c.x, c.y - poleH - 3, 4.8, 0, Math.PI * 2)
+  ctx.arc(c.x, c.y - poleH - 2.5, 3.8, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
   ctx.fillStyle = "#fff3c4"
-  ctx.fillRect(c.x - 2, c.y - poleH - 5, 2, 2)
+  ctx.fillRect(c.x - 1.6, c.y - poleH - 4, 1.6, 1.6)
 
   // Pixel-textured waving flag cloth (matches wall/floor HD pixel dithering!)
-  const fx = c.x + 2.5
-  const fy = c.y - poleH + 3
-  const slices = 17
+  const fx = c.x + 2
+  const fy = c.y - poleH + 2
+  const slices = 14
   const sw = fw / slices
-  const waveY = (u: number) => Math.sin(time * 3.2 + u * 4.6 + phase) * 3.0 * u
+  const waveY = (u: number) => Math.sin(time * 3.2 + u * 4.6 + phase) * 2.4 * u
 
   for (let i = 0; i < slices; i++) {
     const u0 = i / slices
@@ -376,26 +376,26 @@ function drawFlagpole(
   // Flag emblems
   if (kind === "flag-tr") {
     const wy = waveY(0.42)
-    const cx = fx + 24
+    const cx = fx + 17
     const cy = fy + fh / 2 + wy
     ctx.fillStyle = "#ffffff"
     ctx.beginPath()
-    ctx.arc(cx, cy, 9.2, 0, Math.PI * 2)
+    ctx.arc(cx, cy, 6.6, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = "#e00e18"
     ctx.beginPath()
-    ctx.arc(cx + 3.1, cy, 7.3, 0, Math.PI * 2)
+    ctx.arc(cx + 2.2, cy, 5.2, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = "#ffffff"
-    drawStar(ctx, cx + 13.4, cy, 4.8, 2.0)
+    drawStar(ctx, cx + 9.5, cy, 3.4, 1.45)
   } else {
     const wy = waveY(0.5)
     if (ticaretLogo && ticaretLogo.complete && ticaretLogo.naturalWidth > 0) {
       const prevSmooth = ctx.imageSmoothingEnabled
       ctx.imageSmoothingEnabled = false
-      const mh = fh - 10
+      const mh = fh - 7
       const mw = mh * (ticaretLogo.naturalWidth / ticaretLogo.naturalHeight)
-      ctx.drawImage(ticaretLogo, Math.round(fx + (fw - mw) / 2), Math.round(fy + 5 + wy * 0.65), Math.round(mw), Math.round(mh))
+      ctx.drawImage(ticaretLogo, Math.round(fx + (fw - mw) / 2), Math.round(fy + 3.5 + wy * 0.65), Math.round(mw), Math.round(mh))
       ctx.imageSmoothingEnabled = prevSmooth
     }
   }
@@ -422,34 +422,143 @@ function drawCampusModel(
   col: number,
   row: number,
   modelImg: HTMLImageElement | null,
-  modelShadow: HTMLCanvasElement | null,
+  _modelShadow: HTMLCanvasElement | null,
 ) {
-  // Seat both back legs cleanly on the floor baseboard right in front of the blue wall (row=9, col=11..14)
-  // and apply vertical shear (b=0.40) so vertical building lines stay dead-straight while the table & roof match the exact wall slope!
-  const c = isoToScreen(col - 1.25, row + 1.32)
-  if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
+  // Exact 3x3 isometric square display table centered in the atrium (tiles col-2..col, row-2..row)
+  const inset = 0.14
+  const c0 = col - 2 + inset
+  const c1 = col + 1 - inset
+  const r0 = row - 2 + inset
+  const r1 = row + 1 - inset
 
-  const w = 128
-  const h = w * (modelImg.naturalHeight / modelImg.naturalWidth)
-  const wallShear = 0.4
+  const fN = isoToScreen(c0, r0)
+  const fE = isoToScreen(c1, r0)
+  const fS = isoToScreen(c1, r1)
+  const fW = isoToScreen(c0, r1)
 
-  if (modelShadow) {
-    ctx.save()
-    ctx.translate(c.x + 8, c.y + 5)
-    ctx.globalAlpha = 0.22
-    ctx.transform(1, wallShear, 0.42, 0.26, 0, 0)
-    ctx.drawImage(modelShadow, -w / 2, -h + 4, w, h)
-    ctx.restore()
+  const tableH = 26
+  const rimH = 9
+  const tN = { x: fN.x, y: fN.y - tableH }
+  const tE = { x: fE.x, y: fE.y - tableH }
+  const tS = { x: fS.x, y: fS.y - tableH }
+  const tW = { x: fW.x, y: fW.y - tableH }
+
+  // 1. Cast floor shadow under the square museum table
+  ctx.save()
+  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
+  ctx.beginPath()
+  ctx.moveTo(fN.x + 8, fN.y + 4)
+  ctx.lineTo(fE.x + 12, fE.y + 6)
+  ctx.lineTo(fS.x + 10, fS.y + 6)
+  ctx.lineTo(fW.x + 6, fW.y + 4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+
+  // 2. Four pixel-shaded walnut wooden legs grounded exactly on the 4 floor corners
+  const drawLeg = (px: number, py: number, dark = false) => {
+    const lw = 7
+    const lh = tableH - rimH + 2
+    const x = Math.round(px - lw / 2)
+    const y = Math.round(py - lh)
+    ctx.fillStyle = dark ? "#4a2f1d" : "#6c4529"
+    ctx.fillRect(x, y, lw, lh)
+    ctx.fillStyle = dark ? "#3b2415" : "#51321c"
+    ctx.fillRect(x + Math.ceil(lw / 2), y, Math.floor(lw / 2), lh)
+    ctx.fillStyle = dark ? "#5b3a24" : "#875938"
+    ctx.fillRect(x + 1, y, 2, lh)
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 1.2
+    ctx.strokeRect(x, y, lw, lh)
   }
 
+  // Back leg subtle, then West, East, and front South leg
+  drawLeg(fN.x, fN.y + 2, true)
+  drawLeg(fW.x + 6, fW.y - 1)
+  drawLeg(fE.x - 6, fE.y - 1)
+  drawLeg(fS.x, fS.y - 3)
+
+  // 3. Wooden tabletop apron (left-front and right-front faces)
+  // Left-front bevel (tW -> tS)
+  ctx.fillStyle = "#6c4529"
+  ctx.beginPath()
+  ctx.moveTo(tW.x, tW.y)
+  ctx.lineTo(tS.x, tS.y)
+  ctx.lineTo(tS.x, tS.y + rimH)
+  ctx.lineTo(tW.x, tW.y + rimH)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.4
+  ctx.stroke()
+
+  // Right-front bevel (tS -> tE)
+  ctx.fillStyle = "#4d2f1b"
+  ctx.beginPath()
+  ctx.moveTo(tS.x, tS.y)
+  ctx.lineTo(tE.x, tE.y)
+  ctx.lineTo(tE.x, tE.y + rimH)
+  ctx.lineTo(tS.x, tS.y + rimH)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // 4. Square isometric tabletop surface (warm oak frame + museum stone/linen display mat)
+  ctx.fillStyle = "#8a5c3a"
+  ctx.beginPath()
+  ctx.moveTo(tN.x, tN.y)
+  ctx.lineTo(tE.x, tE.y)
+  ctx.lineTo(tS.x, tS.y)
+  ctx.lineTo(tW.x, tW.y)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1.5
+  ctx.stroke()
+
+  // Inner museum display mat inset
+  const m = 0.12
+  const mN = { x: tN.x, y: tN.y + (tS.y - tN.y) * m }
+  const mS = { x: tS.x, y: tS.y - (tS.y - tN.y) * m }
+  const mW = { x: tW.x + (tE.x - tW.x) * m, y: tW.y }
+  const mE = { x: tE.x - (tE.x - tW.x) * m, y: tE.y }
+  ctx.fillStyle = "#d9d0be"
+  ctx.beginPath()
+  ctx.moveTo(mN.x, mN.y)
+  ctx.lineTo(mE.x, mE.y)
+  ctx.lineTo(mS.x, mS.y)
+  ctx.lineTo(mW.x, mW.y)
+  ctx.closePath()
+  ctx.fill()
+  ctx.strokeStyle = "#5c3b23"
+  ctx.lineWidth = 1.1
+  ctx.stroke()
+
+  // 5. Miniature 3-block campus diorama positioned diagonally across the square tabletop (zero distortion!)
+  if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
+  const centerX = (tN.x + tS.x) / 2
+  const centerY = (tN.y + tS.y) / 2
+  const dw = 128
+  const dh = dw * (modelImg.naturalHeight / modelImg.naturalWidth)
+
+  // Soft contact shadow on the display mat beneath the diorama base
   ctx.save()
-  ctx.translate(Math.round(c.x), Math.round(c.y))
-  ctx.transform(1, wallShear, 0, 1, 0, 0)
+  ctx.fillStyle = "rgba(18, 20, 28, 0.24)"
+  ctx.beginPath()
+  ctx.ellipse(centerX + 4, centerY + 6, dw * 0.43, dh * 0.28, 0.08, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
   const prevSmooth = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(modelImg, Math.round(-w / 2), Math.round(-h + 4), Math.round(w), Math.round(h))
+  ctx.drawImage(
+    modelImg,
+    Math.round(centerX - dw / 2),
+    Math.round(centerY - dh * 0.62),
+    Math.round(dw),
+    Math.round(dh),
+  )
   ctx.imageSmoothingEnabled = prevSmooth
-  ctx.restore()
 }
 
 function drawFloorWallShadow(
@@ -661,7 +770,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       cm.onload = () => {
         campusShadowRef.current = makeSilhouette(cm)
       }
-      cm.src = "/campus-model.png"
+      cm.src = "/campus-diorama.png"
       campusImgRef.current = cm
     }
     for (const show of shows) {
