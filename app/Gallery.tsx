@@ -37,7 +37,7 @@ type Facing = "se" | "sw" | "ne" | "nw"
 const AVATAR_CELL = 160
 const OUTLINE = "#14161c"
 
-type AvatarPose = "idle" | "think" | "walkA" | "walkB"
+type AvatarPose = "idle" | "think" | "walk"
 
 function makeSilhouette(img: HTMLImageElement): HTMLCanvasElement {
   const c = document.createElement("canvas")
@@ -51,6 +51,89 @@ function makeSilhouette(img: HTMLImageElement): HTMLCanvasElement {
   return c
 }
 
+function drawArticulatedBody(
+  ctx: CanvasRenderingContext2D,
+  source: HTMLImageElement | HTMLCanvasElement,
+  pose: AvatarPose,
+  walkPhase: number,
+) {
+  const drawSize = 60
+  const scale = drawSize / AVATAR_CELL
+  const prevSmooth = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = false
+
+  if (pose !== "walk") {
+    const cellCol = pose === "think" ? 1 : 0
+    ctx.drawImage(
+      source,
+      cellCol * AVATAR_CELL,
+      0,
+      AVATAR_CELL,
+      AVATAR_CELL,
+      -drawSize / 2,
+      -drawSize + 4,
+      drawSize,
+      drawSize,
+    )
+    ctx.imageSmoothingEnabled = prevSmooth
+    return
+  }
+
+  // Smooth continuous 2-leg alternating stride from the clean Idle sprite (cell 0,0)
+  const s = Math.sin(walkPhase)
+  const swing = s * 0.36
+  const bodyBob = -Math.abs(s) * 2.0
+  const waistY = 88
+  const splitX = 79
+  const ox = -drawSize / 2
+  const oy = -drawSize + 4 + bodyBob
+
+  const drawLeg = (sx: number, sw: number, hipX: number, angle: number, lift: number) => {
+    const px = ox + hipX * scale
+    const py = oy + waistY * scale - lift
+    ctx.save()
+    ctx.translate(px, py)
+    ctx.rotate(angle)
+    ctx.drawImage(
+      source,
+      sx,
+      waistY - 4,
+      sw,
+      AVATAR_CELL - (waistY - 4),
+      (sx - hipX) * scale,
+      -4 * scale,
+      sw * scale,
+      (AVATAR_CELL - (waistY - 4)) * scale,
+    )
+    ctx.restore()
+  }
+
+  // Far/right leg & near/left leg swing in exact 180-degree opposition
+  const rightLift = Math.max(0, -s) * 2.2
+  const leftLift = Math.max(0, s) * 2.2
+  drawLeg(splitX, AVATAR_CELL - splitX, 86, -swing, rightLift)
+  drawLeg(0, splitX + 2, 72, swing, leftLift)
+
+  // Upper body (torso, cardigan, sunglasses, arms) with natural subtle sway
+  ctx.save()
+  ctx.translate(ox + 80 * scale, oy + waistY * scale)
+  ctx.rotate(s * 0.032)
+  ctx.drawImage(
+    source,
+    0,
+    0,
+    AVATAR_CELL,
+    waistY + 4,
+    -80 * scale,
+    -waistY * scale,
+    drawSize,
+    (waistY + 4) * scale,
+  )
+  ctx.restore()
+
+  ctx.imageSmoothingEnabled = prevSmooth
+}
+
 function drawAvatarSprite(
   ctx: CanvasRenderingContext2D,
   frontSheet: HTMLImageElement | null,
@@ -61,59 +144,31 @@ function drawAvatarSprite(
   y: number,
   facing: Facing,
   pose: AvatarPose,
+  walkPhase: number,
   time: number,
 ) {
   const isBack = facing === "ne" || facing === "nw"
   const sheet = isBack ? backSheet : frontSheet
   const shadowSheet = isBack ? backShadow : frontShadow
   const flip = facing === "sw" || facing === "nw" ? -1 : 1
-  const tilt = pose === "walkA" ? 0.028 : pose === "walkB" ? -0.028 : 0
-
-  const cellCol = pose === "think" || pose === "walkB" ? 1 : 0
-  const cellRow = pose === "walkA" || pose === "walkB" ? 1 : 0
-  const drawSize = 60
 
   ctx.save()
   ctx.translate(x, y)
 
-  // Real projected silhouette shadow of the character's exact current pose
+  // Real projected silhouette shadow matching the exact articulated 2-leg stride
   if (shadowSheet) {
     ctx.save()
     ctx.globalAlpha = 0.28
     ctx.transform(flip, 0, 0.52, 0.28, 0, 2)
-    ctx.drawImage(
-      shadowSheet,
-      cellCol * AVATAR_CELL,
-      cellRow * AVATAR_CELL,
-      AVATAR_CELL,
-      AVATAR_CELL,
-      -drawSize / 2,
-      -drawSize + 4,
-      drawSize,
-      drawSize,
-    )
+    drawArticulatedBody(ctx, shadowSheet, pose, walkPhase)
     ctx.restore()
   }
 
   ctx.save()
-  ctx.rotate(tilt * flip)
   ctx.scale(flip, 1)
 
   if (sheet && sheet.complete && sheet.naturalWidth > 0) {
-    const prevSmooth = ctx.imageSmoothingEnabled
-    ctx.imageSmoothingEnabled = false
-    ctx.drawImage(
-      sheet,
-      cellCol * AVATAR_CELL,
-      cellRow * AVATAR_CELL,
-      AVATAR_CELL,
-      AVATAR_CELL,
-      -drawSize / 2,
-      -drawSize + 4,
-      drawSize,
-      drawSize,
-    )
-    ctx.imageSmoothingEnabled = prevSmooth
+    drawArticulatedBody(ctx, sheet, pose, walkPhase)
   } else {
     ctx.fillStyle = "#2b303a"
     ctx.fillRect(-7, -34, 14, 32)
@@ -704,11 +759,11 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         p.idleTime += dt
       }
 
-      // Determine grounded pose: 4-frame distance-synced walk cycle, idle standing, or thinking in front of wall/painting
+      // Determine grounded pose: continuous 2-leg articulated walk, idle standing, or thinking in front of wall
       let pose: AvatarPose = "idle"
+      const walkPhase = p.dist * Math.PI * 2.5
       if (walking && moved > 0.0005) {
-        const cycle: AvatarPose[] = ["walkA", "idle", "walkB", "idle"]
-        pose = cycle[Math.floor(p.dist / 0.22) % 4]
+        pose = "walk"
       } else {
         const pc = Math.max(0, Math.min(COLS - 1, Math.floor(p.col)))
         const pr = Math.max(0, Math.min(ROWS - 1, Math.floor(p.row)))
@@ -843,6 +898,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             pScreen.y,
             p.facing,
             pose,
+            walkPhase,
             t,
           )
           playerDrawn = true
@@ -859,6 +915,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           pScreen.y,
           p.facing,
           pose,
+          walkPhase,
           t,
         )
       }
