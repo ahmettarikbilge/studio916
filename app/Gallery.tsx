@@ -969,8 +969,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         })}
       </div>
 
-      <div className="galleryBottom">
-        {nearby?.show ? (
+      {nearby?.show && (
+        <div className="galleryBottom">
           <button
             type="button"
             className="primary galleryPrompt"
@@ -981,16 +981,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               <b>{nearby.show.title}</b> · İzle
             </span>
           </button>
-        ) : hoveredSlot?.show ? (
-          <div className="galleryHint">
-            <Clapperboard size={15} /> {hoveredSlot.show.title} — tıklayıp yaklaş ve izle
-          </div>
-        ) : (
-          <div className="galleryHint">
-            Zemine dokun/tıkla ve gez · Duvardaki afişe dokunup filmi izle
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {selected?.show && (
         <div className="shade" onClick={() => setSelected(null)}>
