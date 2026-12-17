@@ -1,6 +1,29 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import { Clapperboard, Compass, Film, Info, Play, Sparkles, X, ZoomIn, ZoomOut } from "lucide-react"
+import { Clapperboard, Compass, Film, Info, Play, X, ZoomIn, ZoomOut } from "lucide-react"
+
+function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      style={{ flexShrink: 0 }}
+    >
+      <rect x="2.5" y="2.5" width="4.5" height="4.5" rx="0.8" />
+      <rect x="2.5" y="9.5" width="4.5" height="12" rx="0.8" />
+      <rect x="9.75" y="2.5" width="4.5" height="19" rx="0.8" />
+      <rect x="17" y="2.5" width="4.5" height="4.5" rx="0.8" />
+      <rect x="17" y="9.5" width="4.5" height="12" rx="0.8" />
+    </svg>
+  )
+}
 import { urlFor, type Show } from "./model"
 import {
   COLS,
@@ -1042,7 +1065,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             STUDIO <b>916</b>
           </span>
           <span className="galleryWingTag" style={{ borderColor: wingInfo.accent }}>
-            <Sparkles size={13} /> {wingInfo.label}
+            <TicaretEmblemIcon size={14} /> {wingInfo.label}
           </span>
         </div>
         <div className="galleryControls">
