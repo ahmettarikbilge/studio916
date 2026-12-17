@@ -2400,8 +2400,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       hm.src = "/hermes-statue.png"
       hermesImgRef.current = hm
     }
-    // Load all 23 anonymous faculty front + back sprites (full 4-direction support like main avatar!)
-    for (let i = 1; i <= 23; i++) {
+    // Load all 24 anonymous faculty & leadership front + back sprites (full 4-direction support like main avatar!)
+    for (let i = 1; i <= 24; i++) {
       const pad = String(i).padStart(2, "0")
       for (const key of [`faculty-${pad}`, `faculty-back-${pad}`]) {
         if (!npcImgsRef.current[key]) {
@@ -2409,7 +2409,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           im.onload = () => {
             npcRigsRef.current[key] = buildNpcRig(im)
           }
-          im.src = `/npcs/${key}.png?v=2`
+          im.src = `/npcs/${key}.png?v=3`
           npcImgsRef.current[key] = im
         }
       }
@@ -2426,7 +2426,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         return a
       }
 
-      const facultyIds = shuffle(Array.from({ length: 23 }, (_, i) => i + 1))
+      const facultyIds = shuffle(Array.from({ length: 24 }, (_, i) => i + 1))
       const agents: NpcAgent[] = []
 
       // Pool of quiet 2-3 person conversation clusters across the museum — randomly sampled each visit
