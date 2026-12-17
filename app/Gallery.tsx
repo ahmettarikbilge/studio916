@@ -87,6 +87,7 @@ type NpcAgent = {
   speed: number
   dist: number
   phase: number
+  stuckTime: number
 }
 
 type Facing = "se" | "sw" | "ne" | "nw"
@@ -2492,6 +2493,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           speed: 0.56 + Math.random() * 0.16,
           dist: 0,
           phase: Math.random() * Math.PI * 2,
+          stuckTime: 0,
         })
       }
 
@@ -2512,6 +2514,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           speed: 0.55 + Math.random() * 0.15,
           dist: 0,
           phase: Math.random() * Math.PI * 2,
+          stuckTime: 0,
         })
       }
 
@@ -2536,6 +2539,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           speed: 0.58 + Math.random() * 0.17,
           dist: 0,
           phase: Math.random() * Math.PI * 2,
+          stuckTime: 0,
         })
       }
 
@@ -2844,17 +2848,35 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       for (let i = 0; i < npcs.length; i++) {
         if (npcs[i].path.length > 0) activeWalkers++
       }
+      const prevPos = npcs.map((n) => ({ col: n.col, row: n.row }))
       for (let i = 0; i < npcs.length; i++) {
         const npc = npcs[i]
         if (npc.path.length > 0) {
+          // If an intermediate waypoint is occupied by someone standing still, skip straight to the next waypoint!
+          if (npc.path.length > 1) {
+            const wp = npc.path[0]
+            let wpBlocked = false
+            for (let j = 0; j < npcs.length; j++) {
+              if (j === i || npcs[j].path.length > 0) continue
+              if (Math.hypot(npcs[j].col - wp.col, npcs[j].row - wp.row) < 0.45) {
+                wpBlocked = true
+                break
+              }
+            }
+            if (wpBlocked && Math.hypot(wp.col - npc.col, wp.row - npc.row) < 0.85) {
+              npc.path.shift()
+            }
+          }
+
           const next = npc.path[0]
           const dx = next.col - npc.col
           const dy = next.row - npc.row
           const dist = Math.hypot(dx, dy)
-          if (dist <= npc.speed * dt + 0.04) {
+          if (dist <= npc.speed * dt + 0.08) {
             npc.col = next.col
             npc.row = next.row
             npc.path.shift()
+            npc.stuckTime = 0
             if (npc.path.length === 0) {
               npc.facing = npc.restFacing
               npc.wait = 11 + ((i * 2.9 + t) % 14)
@@ -2869,6 +2891,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             npc.facing = facingFromDelta(dx, dy, npc.facing)
           }
         } else {
+          npc.stuckTime = 0
           npc.wait -= dt
           if (npc.wait <= 0) {
             if (activeWalkers >= 10) {
@@ -2885,6 +2908,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
                   npc.path = route
                   npc.restFacing = pick.facing === "S" ? "ne" : "nw"
                   npc.role = "admire"
+                  npc.stuckTime = 0
                   activeWalkers++
                   assigned = true
                   break
@@ -2898,8 +2922,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
       }
 
-      // Real-time personal-space separation so characters never overlap or walk through each other / the player
-      const minSep = 0.64
+      // Deadlock-free personal-space separation: pass-on-the-right sidestep + anti-stuck recovery
+      const minSep = 0.48
       const tryNudge = (agent: NpcAgent, ox: number, oy: number) => {
         const nc = agent.col + ox
         const nr = agent.row + oy
@@ -2914,36 +2938,62 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       }
       for (let i = 0; i < npcs.length; i++) {
         const a = npcs[i]
-        // 1) Steer NPC smoothly around the main player
+        // 1) Steer NPC smoothly around the main player using right-hand sidestep
         const pdx = a.col - p.col
         const pdy = a.row - p.row
         const pdist = Math.hypot(pdx, pdy)
         if (pdist < minSep) {
           const ang = pdist > 0.001 ? Math.atan2(pdy, pdx) : a.phase
-          const push = Math.min(0.06, (minSep - pdist) * dt * 5.2)
-          tryNudge(a, Math.cos(ang) * push, Math.sin(ang) * push)
+          const ux = Math.cos(ang)
+          const uy = Math.sin(ang)
+          const push = Math.min(0.035, (minSep - pdist) * dt * 3.8)
+          const side = a.path.length > 0 ? push * 0.75 : 0
+          tryNudge(a, ux * push - uy * side, uy * push + ux * side)
         }
-        // 2) Keep personal space between every pair of NPCs (walkers curve around standers)
+        // 2) Keep personal space between every pair of NPCs with right-hand pass-by sidestep (no head-on deadlocks!)
         for (let j = i + 1; j < npcs.length; j++) {
           const b = npcs[j]
           const dx = a.col - b.col
           const dy = a.row - b.row
           const d = Math.hypot(dx, dy)
           if (d < minSep) {
-            const ang = d > 0.001 ? Math.atan2(dy, dx) : (i * 1.7 + j * 0.9)
+            const ang = d > 0.001 ? Math.atan2(dy, dx) : i * 1.7 + j * 0.9
             const ux = Math.cos(ang)
             const uy = Math.sin(ang)
-            const push = Math.min(0.055, (minSep - d) * dt * 4.8)
+            const push = Math.min(0.032, (minSep - d) * dt * 3.6)
             const aWalk = a.path.length > 0
             const bWalk = b.path.length > 0
-            const wA = aWalk && !bWalk ? 0.85 : !aWalk && bWalk ? 0.15 : 0.5
-            const wB = 1 - wA
-            // Add subtle lateral curve for walkers so they glide neatly around standing viewers
-            const curveA = aWalk && !bWalk ? 0.35 * push : 0
-            const curveB = bWalk && !aWalk ? 0.35 * push : 0
-            tryNudge(a, ux * push * wA - uy * curveA, uy * push * wA + ux * curveA)
-            tryNudge(b, -ux * push * wB + uy * curveB, -uy * push * wB - ux * curveB)
+            if (aWalk && bWalk) {
+              // Both walking -> strong opposite tangential sidestep so they glide smoothly past each other!
+              const side = push * 0.95
+              tryNudge(a, ux * push * 0.35 - uy * side, uy * push * 0.35 + ux * side)
+              tryNudge(b, -ux * push * 0.35 + uy * side, -uy * push * 0.35 - ux * side)
+            } else {
+              const wA = aWalk && !bWalk ? 0.85 : !aWalk && bWalk ? 0.15 : 0.5
+              const wB = 1 - wA
+              const sideA = aWalk && !bWalk ? push * 0.8 : 0
+              const sideB = bWalk && !aWalk ? push * 0.8 : 0
+              tryNudge(a, ux * push * wA - uy * sideA, uy * push * wA + ux * sideA)
+              tryNudge(b, -ux * push * wB + uy * sideB, -uy * push * wB - ux * sideB)
+            }
           }
+        }
+      }
+
+      // Anti-stuck safeguard: if any walker makes negligible progress for >1.2s, calmly stop & repick shortly
+      for (let i = 0; i < npcs.length; i++) {
+        const npc = npcs[i]
+        if (npc.path.length === 0) continue
+        const netMove = Math.hypot(npc.col - prevPos[i].col, npc.row - prevPos[i].row)
+        if (netMove < npc.speed * dt * 0.22) {
+          npc.stuckTime += dt
+          if (npc.stuckTime > 1.2) {
+            npc.path = []
+            npc.stuckTime = 0
+            npc.wait = 1.8 + Math.random() * 2.5
+          }
+        } else {
+          npc.stuckTime = Math.max(0, npc.stuckTime - dt * 2)
         }
       }
 
