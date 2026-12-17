@@ -1287,6 +1287,36 @@ function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number
   ctx.stroke()
 }
 
+function drawHermesStatue(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  row: number,
+  statueImg: HTMLImageElement | null,
+  statueShadow: HTMLCanvasElement | null,
+) {
+  if (!statueImg || !statueImg.complete || statueImg.naturalWidth === 0) return
+  const base = isoToScreen(col + 1, row + 1)
+  const w = 50
+  const h = w * (statueImg.naturalHeight / statueImg.naturalWidth)
+  const bx = Math.round(base.x)
+  const by = Math.round(base.y - 2)
+
+  // Real projected angled marble statue shadow on the stone floor
+  if (statueShadow) {
+    ctx.save()
+    ctx.translate(bx + 4, by - 4)
+    ctx.globalAlpha = 0.24
+    ctx.transform(1, 0.2, 0.55, 0.26, 0, 0)
+    ctx.drawImage(statueShadow, -w / 2, -h, w, h)
+    ctx.restore()
+  }
+
+  const prevSmooth = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(statueImg, Math.round(bx - w / 2), Math.round(by - h), Math.round(w), Math.round(h))
+  ctx.imageSmoothingEnabled = prevSmooth
+}
+
 function drawFloorWallShadow(
   ctx: CanvasRenderingContext2D,
   col: number,
@@ -1486,6 +1516,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const ticaretLogoRef = useRef<HTMLImageElement | null>(null)
   const campusImgRef = useRef<HTMLImageElement | null>(null)
   const campusShadowRef = useRef<HTMLCanvasElement | null>(null)
+  const hermesImgRef = useRef<HTMLImageElement | null>(null)
+  const hermesShadowRef = useRef<HTMLCanvasElement | null>(null)
   const placeholderImgRef = useRef<HTMLImageElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
@@ -1661,6 +1693,14 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       const ph = new Image()
       ph.src = "/buraya-bakarlar.jpg"
       placeholderImgRef.current = ph
+    }
+    if (!hermesImgRef.current) {
+      const hm = new Image()
+      hm.onload = () => {
+        hermesShadowRef.current = makeSilhouette(hm)
+      }
+      hm.src = "/hermes-statue.png"
+      hermesImgRef.current = hm
     }
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -2013,6 +2053,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             drawSamovarTable(ctx, c, r, t)
           } else if (kind === "bistro") {
             drawBistroTable(ctx, c, r)
+          } else if (kind === "hermes") {
+            drawHermesStatue(ctx, c, r, hermesImgRef.current, hermesShadowRef.current)
           }
         }
 

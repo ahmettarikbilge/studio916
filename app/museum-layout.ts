@@ -94,6 +94,7 @@ export type TileKind =
   | "mailbox"
   | "samovar"
   | "bistro"
+  | "hermes"
 
 export type PanelSlot = {
   index: number
@@ -113,7 +114,7 @@ export type MuseumMap = {
   decor: {
     col: number
     row: number
-    kind: "flag-tr" | "flag-itu" | "campus-model" | "mailbox" | "samovar" | "bistro"
+    kind: "flag-tr" | "flag-itu" | "campus-model" | "mailbox" | "samovar" | "bistro" | "hermes"
   }[]
 }
 
@@ -184,6 +185,7 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     { col: 32, row: 9, kind: "bistro" },
     { col: 31, row: 4, kind: "bistro" },
     { col: 32, row: 6, kind: "bistro" },
+    { col: 6, row: 6, kind: "hermes" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
   for (let r = 4; r <= 5; r++) {
