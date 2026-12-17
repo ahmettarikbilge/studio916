@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Compass, Film, Info, Mail, Play, Send, X } from "lucide-react"
+import { Clapperboard, Compass, Film, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -992,6 +992,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
 
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
+  const [reelMuted, setReelMuted] = useState(false)
+  const [reelPaused, setReelPaused] = useState(false)
+  const reelVideoRef = useRef<HTMLVideoElement | null>(null)
   const [nearby, setNearby] = useState<PanelSlot | null>(null)
   const [hoveredSlot, setHoveredSlot] = useState<PanelSlot | null>(null)
   const [hoverMailbox, setHoverMailbox] = useState(false)
@@ -1844,49 +1847,72 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       {selected && (
         <div className="shade galleryShade" onClick={() => setSelected(null)}>
           <div
-            className="galleryModal"
+            className="reelModal"
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
             onClick={(ev) => ev.stopPropagation()}
           >
-            <div className="galleryModalTop">
-              <div>
-                <div className="meta">
-                  Proje {selected.index + 1} · {selected.show ? selected.show.genre : WINGS[selected.wing].label}
-                </div>
-                <h2>{selected.show ? selected.show.title : `Proje ${selected.index + 1}`}</h2>
-              </div>
-              <button autoFocus aria-label="Kapat" onClick={() => setSelected(null)}>
-                <X />
-              </button>
-            </div>
             {selected.show ? (
               <>
-                <div className="galleryVideoWrap">
-                  <video
-                    key={selected.show.id}
-                    src={urlFor(selected.show, 1)}
-                    poster={urlFor(selected.show, 0)}
-                    autoPlay
-                    playsInline
-                    controls
-                    loop
-                  />
+                <video
+                  ref={reelVideoRef}
+                  key={selected.show.id}
+                  className="reelVideo"
+                  src={urlFor(selected.show, 1)}
+                  poster={urlFor(selected.show, 0)}
+                  autoPlay
+                  playsInline
+                  muted={reelMuted}
+                  loop
+                  onPlay={() => setReelPaused(false)}
+                  onPause={() => setReelPaused(true)}
+                  onClick={() => {
+                    const v = reelVideoRef.current
+                    if (!v) return
+                    if (v.paused) v.play().catch(() => {})
+                    else v.pause()
+                  }}
+                />
+                <div className="reelGradient" />
+                {reelPaused && (
+                  <button
+                    type="button"
+                    className="reelPlayBadge"
+                    aria-label="Oynat"
+                    onClick={() => reelVideoRef.current?.play().catch(() => {})}
+                  >
+                    <Play size={26} fill="currentColor" />
+                  </button>
+                )}
+                <div className="reelTopActions">
+                  <button
+                    type="button"
+                    aria-label={reelMuted ? "Sesi aç" : "Sesi kapat"}
+                    onClick={() => setReelMuted((m) => !m)}
+                  >
+                    {reelMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                  </button>
+                  <button autoFocus type="button" aria-label="Kapat" onClick={() => setSelected(null)}>
+                    <X size={19} />
+                  </button>
                 </div>
-                <div className="galleryModalFooter">
-                  <small>{selected.show.dept}</small>
-                  <p>{selected.show.story}</p>
-                  <div className="galleryCrew">
-                    <Info size={14} /> <span>{selected.show.crew}</span>
-                  </div>
+                <div className="reelOverlay">
+                  <div className="reelAuthor">{selected.show.crew}</div>
+                  <div className="reelDept">{selected.show.dept}</div>
+                  <div className="reelTitle">{selected.show.title}</div>
                 </div>
               </>
             ) : (
-              <div className="galleryModalFooter">
-                <p>
-                  Bu sergi panosu hazır. Öğrenci teslimi onaylandığında dikey eser burada doğrudan oynatılacak.
-                </p>
+              <div className="reelEmpty">
+                <div className="reelTopActions">
+                  <button autoFocus type="button" aria-label="Kapat" onClick={() => setSelected(null)}>
+                    <X size={19} />
+                  </button>
+                </div>
+                <div className="meta">PROJE {selected.index + 1}</div>
+                <h2>{WINGS[selected.wing].label}</h2>
+                <p>Bu pano öğrenci eseri için hazır.</p>
               </div>
             )}
           </div>
