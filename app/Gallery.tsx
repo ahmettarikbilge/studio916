@@ -1340,6 +1340,23 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         return
       }
       if (mailboxOpen) return
+      if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+        if (ev.key === "+" || ev.key === "=" || ev.code === "NumpadAdd") {
+          ev.preventDefault()
+          zoomRef.current = Math.min(1.75, Number((zoomRef.current + 0.14).toFixed(2)))
+          return
+        }
+        if (ev.key === "-" || ev.key === "_" || ev.code === "NumpadSubtract") {
+          ev.preventDefault()
+          zoomRef.current = Math.max(0.6, Number((zoomRef.current - 0.14).toFixed(2)))
+          return
+        }
+        if (ev.key === "0") {
+          ev.preventDefault()
+          zoomRef.current = 1.05
+          return
+        }
+      }
       if (
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"].includes(
           ev.key,
