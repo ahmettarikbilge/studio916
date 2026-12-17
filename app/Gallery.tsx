@@ -2409,7 +2409,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           im.onload = () => {
             npcRigsRef.current[key] = buildNpcRig(im)
           }
-          im.src = `/npcs/${key}.png?v=3`
+          im.src = `/npcs/${key}.png?v=4`
           npcImgsRef.current[key] = im
         }
       }
