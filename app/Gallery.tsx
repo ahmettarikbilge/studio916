@@ -76,11 +76,12 @@ type GuestbookNote = {
 
 type NpcAgent = {
   key: string
+  backKey: string
   role: "admire" | "chat" | "tea"
   col: number
   row: number
-  flip: boolean
-  restFlip: boolean
+  facing: Facing
+  restFacing: Facing
   path: { col: number; row: number }[]
   wait: number
   speed: number
@@ -1357,92 +1358,139 @@ function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number
 
 function drawNpcSprite(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement | undefined,
-  shadow: HTMLCanvasElement | undefined,
+  frontImg: HTMLImageElement | undefined,
+  backImg: HTMLImageElement | undefined,
+  frontShadow: HTMLCanvasElement | undefined,
+  backShadow: HTMLCanvasElement | undefined,
   x: number,
   y: number,
-  flip: boolean,
+  facing: Facing,
   walking: boolean,
   walkPhase: number,
   time: number,
   phase: number,
-  showChat: boolean,
+  showBubble: boolean,
 ) {
+  const isBack = facing === "ne" || facing === "nw"
+  const img = (isBack ? backImg : frontImg) ?? frontImg
+  const shadow = (isBack ? backShadow : frontShadow) ?? frontShadow
   if (!img || !img.complete || img.naturalWidth === 0) return
-  const targetH = 62
+
+  const flip = facing === "sw" || facing === "nw" ? -1 : 1
+  const targetH = 60
   const aspect = img.naturalWidth / img.naturalHeight
   const targetW = targetH * aspect
-  const sin = walking ? Math.sin(walkPhase) : 0
-  const bob = walking ? Math.abs(sin) * 1.4 : Math.sin(time * 2.1 + phase) * 0.45
+  const s = walking ? Math.sin(walkPhase) : 0
+  const c = walking ? Math.cos(walkPhase) : 0
+  const bob = walking ? -Math.abs(s) * 1.3 : Math.sin(time * 2.0 + phase) * 0.4
 
-  // Real projected silhouette shadow
-  if (shadow) {
+  const drawBody = (source: HTMLImageElement | HTMLCanvasElement) => {
+    const sw = "naturalWidth" in source ? source.naturalWidth : source.width
+    const sh = "naturalHeight" in source ? source.naturalHeight : source.height
+    const prevSmooth = ctx.imageSmoothingEnabled
+    ctx.imageSmoothingEnabled = false
+
+    if (!walking) {
+      ctx.drawImage(source, Math.round(-targetW / 2), Math.round(-targetH + 4 + bob), Math.round(targetW), Math.round(targetH))
+      ctx.imageSmoothingEnabled = prevSmooth
+      return
+    }
+
+    // Exact same 2-bone natural bent-knee physics as our main avatar (knees ALWAYS bend naturally backward!)
+    const waistY = Math.round(sh * 0.56)
+    const kneeY = Math.round(sh * 0.78)
+    const splitX = Math.round(sw * 0.5)
+    const scaleX = targetW / sw
+    const scaleY = targetH / sh
+    const ox = -targetW / 2
+    const oy = -targetH + 4 + bob
+
+    const drawBentLeg = (sx: number, segW: number, hipX: number, phaseOffset: number) => {
+      const ls = Math.sin(walkPhase + phaseOffset)
+      const lc = Math.cos(walkPhase + phaseOffset)
+      // Negative = forward (+x), positive = backward (-x); kneeBend ALWAYS positive (natural backward bend!)
+      const thighAngle = -ls * 0.19
+      const kneeBend = Math.max(0.03, (lc * 0.5 + 0.5) * 0.3 + Math.max(0, -ls) * 0.14)
+      const hipLift = Math.max(0, lc) * 1.1
+
+      const px = ox + hipX * scaleX
+      const py = oy + waistY * scaleY - hipLift
+      const thighLen = (kneeY - waistY) * scaleY
+
+      ctx.save()
+      ctx.translate(px, py)
+      ctx.rotate(thighAngle)
+      ctx.drawImage(
+        source,
+        sx,
+        waistY - 3,
+        segW,
+        kneeY - (waistY - 3) + 2,
+        (sx - hipX) * scaleX,
+        -3 * scaleY,
+        segW * scaleX,
+        (kneeY - (waistY - 3) + 2) * scaleY,
+      )
+      ctx.translate(0, thighLen)
+      ctx.rotate(kneeBend)
+      ctx.drawImage(
+        source,
+        sx,
+        kneeY - 2,
+        segW,
+        sh - (kneeY - 2),
+        (sx - hipX) * scaleX,
+        -2 * scaleY,
+        segW * scaleX,
+        (sh - (kneeY - 2)) * scaleY,
+      )
+      ctx.restore()
+    }
+
+    drawBentLeg(splitX, sw - splitX, Math.round(sw * 0.56), Math.PI)
+    drawBentLeg(0, splitX + 1, Math.round(sw * 0.44), 0)
+
+    // Upper body with gentle natural sway (arms stay relaxed at sides)
     ctx.save()
-    ctx.translate(x + 2, y + 1)
-    ctx.globalAlpha = 0.25
-    ctx.transform(1, 0.2, 0.55, 0.26, 0, 0)
-    if (flip) ctx.scale(-1, 1)
-    ctx.drawImage(shadow, -targetW / 2, -targetH, targetW, targetH)
+    ctx.translate(ox + (sw * 0.5) * scaleX, oy + waistY * scaleY)
+    ctx.rotate(s * 0.02 + c * 0.008)
+    ctx.drawImage(
+      source,
+      0,
+      0,
+      sw,
+      waistY + 3,
+      -(sw * 0.5) * scaleX,
+      -waistY * scaleY,
+      targetW,
+      (waistY + 3) * scaleY,
+    )
     ctx.restore()
+
+    ctx.imageSmoothingEnabled = prevSmooth
   }
 
   ctx.save()
   ctx.translate(Math.round(x), Math.round(y))
-  if (flip) ctx.scale(-1, 1)
-  const prevSmooth = ctx.imageSmoothingEnabled
-  ctx.imageSmoothingEnabled = false
 
-  if (walking) {
-    const sw = img.naturalWidth
-    const sh = img.naturalHeight
-    const hipY = Math.round(sh * 0.56)
-    const kneeY = Math.round(sh * 0.78)
-    const midX = Math.round(sw * 0.5)
-    const hipH = (hipY / sh) * targetH
-    const thighH = ((kneeY - hipY) / sh) * targetH
-    const shinH = ((sh - kneeY) / sh) * targetH
-    const halfW = targetW / 2
-
-    const drawLeg = (isLeft: boolean, dir: number) => {
-      const sx0 = isLeft ? 0 : midX
-      const swLeg = isLeft ? midX : sw - midX
-      const dx0 = isLeft ? -halfW : 0
-      const dwLeg = (swLeg / sw) * targetW
-      const thighAngle = dir * 0.19
-      const kneeBend = dir < 0 ? Math.abs(dir) * 0.46 : dir * 0.08
-      const footLift = dir < 0 ? Math.abs(dir) * 2.4 : 0
-      const hipPivotX = isLeft ? -halfW * 0.3 : halfW * 0.3
-      const hipPivotY = -targetH + hipH - bob
-
-      ctx.save()
-      ctx.translate(hipPivotX, hipPivotY - footLift * 0.3)
-      ctx.rotate(thighAngle)
-      ctx.drawImage(img, sx0, hipY, swLeg, kneeY - hipY, dx0 - hipPivotX, 0, dwLeg, thighH + 0.6)
-      ctx.translate(0, thighH)
-      ctx.rotate(kneeBend)
-      ctx.drawImage(img, sx0, kneeY, swLeg, sh - kneeY, dx0 - hipPivotX, -0.5, dwLeg, shinH + 0.8)
-      ctx.restore()
-    }
-
-    if (sin >= 0) {
-      drawLeg(false, -sin)
-      drawLeg(true, sin)
-    } else {
-      drawLeg(true, sin)
-      drawLeg(false, -sin)
-    }
-    ctx.drawImage(img, 0, 0, sw, hipY + 3, -halfW, -targetH - bob, targetW, hipH + 1.5)
-  } else {
-    ctx.drawImage(img, Math.round(-targetW / 2), Math.round(-targetH - bob), Math.round(targetW), Math.round(targetH))
+  // Real projected silhouette shadow matching the exact articulated 2-leg stride
+  if (shadow) {
+    ctx.save()
+    ctx.globalAlpha = 0.26
+    ctx.transform(flip, 0, 0.52, 0.28, 0, 2)
+    drawBody(shadow)
+    ctx.restore()
   }
 
-  ctx.imageSmoothingEnabled = prevSmooth
+  ctx.save()
+  ctx.scale(flip, 1)
+  drawBody(img)
   ctx.restore()
 
-  // Subtle chat bubble for chatting students at bistro tables (never on faculty)
-  if (showChat) {
-    const bx = Math.round(x + (flip ? -10 : 10))
-    const by = Math.round(y - targetH - 9 + Math.sin(time * 3 + phase) * 1.1)
+  // Subtle contextual bubble ONLY when conversing in a group or admiring an artwork (never randomly in open space)
+  if (showBubble) {
+    const bx = flip < 0 ? -12 : 12
+    const by = -targetH - 4 + Math.sin(time * 2.6 + phase) * 1.1
     ctx.fillStyle = "rgba(255, 250, 240, 0.92)"
     ctx.strokeStyle = OUTLINE
     ctx.lineWidth = 1.2
@@ -1450,12 +1498,14 @@ function drawNpcSprite(
     ctx.roundRect(bx - 10, by - 7, 20, 12, 5)
     ctx.fill()
     ctx.stroke()
-    const step = Math.floor(time * 2.6 + phase) % 3
+    const step = Math.floor(time * 2.4 + phase) % 3
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i === step ? "#f6b81a" : "#6c7382"
       ctx.fillRect(bx - 5 + i * 4, by - 2.5, 2.2, 2.2)
     }
   }
+
+  ctx.restore()
 }
 
 function drawHermesStatue(
@@ -1876,89 +1926,97 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       hm.src = "/hermes-statue.png"
       hermesImgRef.current = hm
     }
-    // Load all 23 anonymous faculty sprites (students removed for now per user request)
+    // Load all 23 anonymous faculty front + back sprites (full 4-direction support like main avatar!)
     for (let i = 1; i <= 23; i++) {
-      const key = `faculty-${String(i).padStart(2, "0")}`
-      if (!npcImgsRef.current[key]) {
-        const im = new Image()
-        im.onload = () => {
-          npcShadowsRef.current[key] = makeSilhouette(im)
+      const pad = String(i).padStart(2, "0")
+      for (const key of [`faculty-${pad}`, `faculty-back-${pad}`]) {
+        if (!npcImgsRef.current[key]) {
+          const im = new Image()
+          im.onload = () => {
+            npcShadowsRef.current[key] = makeSilhouette(im)
+          }
+          im.src = `/npcs/${key}.png`
+          npcImgsRef.current[key] = im
         }
-        im.src = `/npcs/${key}.png`
-        npcImgsRef.current[key] = im
       }
     }
     if (npcsRef.current.length === 0) {
       const agents: NpcAgent[] = []
       // 1) Quiet 2-3 person faculty conversation clusters (fiskos) in Atrium, North Plaza & South Wing (7 faculty)
-      const chatSpots: [number, number, boolean][] = [
-        [13.6, 16.3, false],
-        [14.7, 15.9, true],
-        [14.1, 17.0, false],
-        [14.8, 7.4, false],
-        [15.9, 7.1, true],
-        [15.8, 22.3, false],
-        [16.9, 22.0, true],
+      const chatSpots: [number, number, Facing][] = [
+        [13.6, 16.3, "se"],
+        [14.7, 15.9, "sw"],
+        [14.1, 17.0, "ne"],
+        [14.8, 7.4, "se"],
+        [15.9, 7.1, "sw"],
+        [15.8, 22.3, "se"],
+        [16.9, 22.0, "sw"],
       ]
       // 2) Calm tea & cookie reception lounge around the bistro tables (4 faculty)
-      const teaSpots: [number, number, boolean][] = [
-        [30.45, 7.25, false],
-        [31.75, 7.6, true],
-        [29.55, 10.25, false],
-        [30.55, 4.4, false],
+      const teaSpots: [number, number, Facing][] = [
+        [30.45, 7.25, "se"],
+        [31.75, 7.6, "sw"],
+        [29.55, 10.25, "se"],
+        [30.55, 4.4, "se"],
       ]
 
       let fIdx = 0
-      for (const [col, row, flip] of chatSpots) {
+      for (const [col, row, facing] of chatSpots) {
         fIdx++
+        const pad = String(fIdx).padStart(2, "0")
         agents.push({
-          key: `faculty-${String(fIdx).padStart(2, "0")}`,
+          key: `faculty-${pad}`,
+          backKey: `faculty-back-${pad}`,
           role: "chat",
           col,
           row,
-          flip,
-          restFlip: flip,
+          facing,
+          restFacing: facing,
           path: [],
-          wait: 28 + (fIdx % 5) * 9,
-          speed: 0.54 + (fIdx % 3) * 0.06,
+          wait: 16 + (fIdx % 5) * 6,
+          speed: 0.58 + (fIdx % 3) * 0.06,
           dist: 0,
           phase: fIdx * 1.13,
         })
       }
-      for (const [col, row, flip] of teaSpots) {
+      for (const [col, row, facing] of teaSpots) {
         fIdx++
+        const pad = String(fIdx).padStart(2, "0")
         agents.push({
-          key: `faculty-${String(fIdx).padStart(2, "0")}`,
+          key: `faculty-${pad}`,
+          backKey: `faculty-back-${pad}`,
           role: "tea",
           col,
           row,
-          flip,
-          restFlip: flip,
+          facing,
+          restFacing: facing,
           path: [],
-          wait: 32 + (fIdx % 4) * 10,
-          speed: 0.52 + (fIdx % 3) * 0.05,
+          wait: 18 + (fIdx % 4) * 7,
+          speed: 0.56 + (fIdx % 3) * 0.05,
           dist: 0,
           phase: fIdx * 1.37,
         })
       }
-      // 3) Remaining 12 faculty calmly admiring exhibition panels across all 3 wings
+      // 3) Remaining 12 faculty calmly admiring exhibition panels across all 3 wings (facing the wall!)
       let slotCursor = 0
       while (fIdx < 23) {
         fIdx++
+        const pad = String(fIdx).padStart(2, "0")
         const slot = map.slots[(slotCursor * 3 + 2) % map.slots.length]
         slotCursor++
-        // Turn toward the panel wall (facing "E" wall is to screen-left -> flip true; "S" wall is to screen-right -> flip false)
-        const faceWall = slot.facing === "E"
+        // Turn naturally toward the panel wall (facing "S" wall is north -> "ne"; facing "E" wall is west -> "nw")
+        const wallFacing: Facing = slot.facing === "S" ? "ne" : "nw"
         agents.push({
-          key: `faculty-${String(fIdx).padStart(2, "0")}`,
+          key: `faculty-${pad}`,
+          backKey: `faculty-back-${pad}`,
           role: "admire",
           col: slot.viewCol + 0.5,
           row: slot.viewRow + 0.5,
-          flip: faceWall,
-          restFlip: faceWall,
+          facing: wallFacing,
+          restFacing: wallFacing,
           path: [],
-          wait: 10 + (slotCursor % 6) * 5.5,
-          speed: 0.55 + (fIdx % 4) * 0.05,
+          wait: 3 + (slotCursor % 8) * 3.2,
+          speed: 0.6 + (fIdx % 4) * 0.05,
           dist: 0,
           phase: fIdx * 0.91,
         })
@@ -2199,9 +2257,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
       }
 
-      // Calm, unhurried museum choreography for the 23 anonymous faculty visitors:
-      // Most stand quietly admiring artworks, chatting in small 2-3 person groups, or enjoying tea;
-      // at most 4 stroll slowly across the gallery at any given moment.
+      // Calm, rotating museum choreography for the 23 anonymous faculty visitors:
+      // Up to 10 stroll slowly in turns (turning cleanly in all 4 directions), while the rest admire artworks or chat quietly.
       const npcs = npcsRef.current
       let activeWalkers = 0
       for (let i = 0; i < npcs.length; i++) {
@@ -2219,8 +2276,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             npc.row = next.row
             npc.path.shift()
             if (npc.path.length === 0) {
-              npc.flip = npc.restFlip
-              npc.wait = 18 + ((i * 3.1 + t) % 18)
+              npc.facing = npc.restFacing
+              npc.wait = 11 + ((i * 2.9 + t) % 14)
               activeWalkers = Math.max(0, activeWalkers - 1)
             }
           } else {
@@ -2228,29 +2285,24 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             npc.col += (dx / dist) * step
             npc.row += (dy / dist) * step
             npc.dist += step
-            // Turn cleanly in the horizontal walking direction on screen
-            const screenDx = dx - dy
-            if (Math.abs(screenDx) > 0.005) {
-              npc.flip = screenDx < 0
-            }
+            // Full 4-direction isometric facing identical to our main avatar
+            npc.facing = dx >= 0 ? (dy >= 0 ? "se" : "ne") : dy >= 0 ? "sw" : "nw"
           }
         } else {
           npc.wait -= dt
           if (npc.wait <= 0) {
-            // Keep chat/tea groups mostly calm; only let up to 4 people stroll at once
-            if (activeWalkers >= 4 || (npc.role !== "admire" && Math.random() > 0.25)) {
-              npc.wait = 12 + (i % 6) * 3.5
+            if (activeWalkers >= 10) {
+              npc.wait = 5 + (i % 5) * 2.2
             } else if (map.slots.length > 0) {
-              // Pick a nearby or interesting artwork panel so strolls are natural & calm
               const pick = map.slots[Math.floor(Math.random() * map.slots.length)]
               const route = findPath(map.grid, npc.col, npc.row, pick.viewCol, pick.viewRow)
-              if (route.length > 0 && route.length <= 18) {
+              if (route.length > 0 && route.length <= 22) {
                 npc.path = route
-                npc.restFlip = pick.facing === "E"
+                npc.restFacing = pick.facing === "S" ? "ne" : "nw"
                 npc.role = "admire"
                 activeWalkers++
               } else {
-                npc.wait = 9 + (i % 5) * 2
+                npc.wait = 6 + (i % 4) * 2
               }
             }
           }
@@ -2391,22 +2443,24 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           for (const npc of layerNpcs) {
             const ns = isoToScreen(npc.col, npc.row)
             const isWalking = npc.path.length > 0
-            const showChat =
+            const showBubble =
               !isWalking &&
-              (npc.role === "chat" || npc.role === "tea") &&
-              Math.sin(t * 0.55 + npc.phase * 1.7) > 0.68
+              (npc.role === "chat" || npc.role === "tea" || npc.role === "admire") &&
+              Math.sin(t * 0.45 + npc.phase * 1.9) > 0.72
             drawNpcSprite(
               ctx,
               npcImgsRef.current[npc.key],
+              npcImgsRef.current[npc.backKey],
               npcShadowsRef.current[npc.key],
+              npcShadowsRef.current[npc.backKey],
               ns.x,
               ns.y,
-              npc.flip,
+              npc.facing,
               isWalking,
-              npc.dist * Math.PI * 2.1,
+              npc.dist * Math.PI * 2.5,
               t,
               npc.phase,
-              showChat,
+              showBubble,
             )
           }
         }
