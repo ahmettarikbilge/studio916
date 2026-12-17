@@ -1865,7 +1865,16 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
                   playsInline
                   muted={reelMuted}
                   loop
-                  onPlay={() => setReelPaused(false)}
+                  onPlay={() => {
+                    setReelPaused(false)
+                    if (selected.show?.id) {
+                      fetch("/api/views", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ id: selected.show.id }),
+                      }).catch(() => {})
+                    }
+                  }}
                   onPause={() => setReelPaused(true)}
                   onClick={() => {
                     const v = reelVideoRef.current

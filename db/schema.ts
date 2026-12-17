@@ -20,3 +20,8 @@ export const guestbook = sqliteTable("guestbook_notes", {
   message: text().notNull(),
   created: integer().notNull(),
 }, t => [index("guestbook_created").on(t.created)]);
+
+export const projectViews = sqliteTable("project_views", {
+  id: text().primaryKey(),
+  count: integer().notNull().default(0),
+});

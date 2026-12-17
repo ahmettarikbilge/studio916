@@ -92,6 +92,11 @@ nav{width:100%}
 .grid button{flex-direction:column;text-align:left;align-items:start;justify-content:start;gap:4px}
 .grid img{width:100%;aspect-ratio:9/14;object-fit:cover;border-radius:12px;margin-bottom:5px}
 .grid b{font-size:17px}
+.catalogGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:10px calc(var(--gutter) * -1 + 4px) 0}
+.catalogTile{position:relative;display:block;width:100%;aspect-ratio:9/16;padding:0;min-height:0;border-radius:4px;overflow:hidden;background:#0a0d14}
+.catalogTile img{display:block;width:100%;height:100%;object-fit:cover}
+.catalogShade{position:absolute;inset:auto 0 0 0;height:36%;background:linear-gradient(transparent,#000000b8);pointer-events:none}
+.catalogViews{position:absolute;left:5px;bottom:5px;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000;pointer-events:none}
 .signin{text-align:center;padding:15px 0}
 .signin>svg{color:var(--gold);margin-bottom:12px}
 .signin small{margin-top:18px}

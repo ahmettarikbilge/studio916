@@ -22,10 +22,10 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
- const [likes,like]=useState<string[]>([]),[tip,notify]=useState(''),[error,setError]=useState(false)
+ const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>())
  const feed=data.items.length?data.items:examples
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
@@ -33,8 +33,19 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  function tell(m:string){notify(m);clearTimeout(alarm.current);alarm.current=window.setTimeout(()=>notify(''),2200)}
  async function load(){try{const v:Data=await api();setData(v);setError(false);return v}catch{setError(true);return empty}}
  async function reload(){await load();index(0);episode(-1)}
+ async function loadViews(){try{const r=await fetch('/api/views',{cache:'no-store'});if(r.ok){const j=await r.json() as {views?:Record<string,number>};if(j.views)setViews(j.views)}}catch{}}
+ async function recordView(id:string){
+  if(!id||viewedRef.current.has(id))return
+  viewedRef.current.add(id)
+  setViews(prev=>({...prev,[id]:(prev[id]??0)+1}))
+  try{
+   const r=await fetch('/api/views',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})})
+   if(r.ok){const j=await r.json() as {id:string;count:number};setViews(prev=>({...prev,[j.id]:j.count}))}
+  }catch{}
+ }
+ function formatViews(n:number){if(n>=1000000)return (n/1000000).toFixed(1).replace(/\.0$/,'')+'M';if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,'')+'B';return String(n)}
  useEffect(()=>{
-   like(read('likes',[]));mute(read('muted',false))
+   like(read('likes',[]));mute(read('muted',false));void loadViews()
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
@@ -177,7 +188,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  function nav(title:string){
   if(title==='Keşfet'){setFromGallery(false);setMode('feed');go(idx)}
   else if(title==='Sergi'){open('');setMode('gallery')}
-  else{filter('');search('');open(title);if(title==='Panel')void load()}
+  else{filter('');search('');open(title);if(title==='Panel')void load();if(title==='Diziler')void loadViews()}
  }
  function watchFromGallery(show:Show,epIndex=0){
   const target=feed.findIndex(item=>item.id===show.id)
@@ -215,7 +226,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <video className="film" ref={player} playsInline muted={muted} autoPlay loop poster={poster} src={src}
  onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration)}}
  onTimeUpdate={ev=>{seek(ev.currentTarget.currentTime)}}
- onPlay={()=>pause(false)} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer eserleri deneyin.')}/>
+ onPlay={()=>{pause(false);void recordView(s.id)}} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer eserleri deneyin.')}/>
  <div className={'gradient '+(!showText?'fadeOut':'')}/>
  <button className="surface" aria-label={paused?'Oynat':'Duraklat'} onClick={press}/>
  {paused&&<button className="bigplay" onClick={toggle} aria-label="Devam et"><Play fill="currentColor"/></button>}
@@ -244,9 +255,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p></>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
  {sheet==='Diziler'&&<>
- <InstallApp/><input type="search" placeholder="Dizi, tür, dönem veya ekip ara" aria-label="Ara" value={query} onChange={ev=>search(ev.target.value)}/><select aria-label="Akademik bölüm" value={dept} onChange={ev=>filter(ev.target.value)}><option value="">Tüm akademik bölümler</option>{departments.map(d=><option key={d}>{d}</option>)}</select>
- {!visible.length&&<p>Eşleşen dizi bulunamadı.</p>}
- <div className="grid">{visible.map(a=><button key={a.id} onClick={()=>go(feed.indexOf(a))}><img src={urlFor(a,0)} alt=""/><b>{a.title}</b><small>{a.genre} · {a.episodes.length} bölüm</small></button>)}</div>
+ <InstallApp/>
+ <div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={urlFor(a,0)} alt={a.title}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>
  </>}
  </div></div>}
  {tip&&<div className="toast" role="status">{tip}</div>}
