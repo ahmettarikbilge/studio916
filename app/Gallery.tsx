@@ -91,6 +91,15 @@ type NpcAgent = {
 
 type Facing = "se" | "sw" | "ne" | "nw"
 
+function facingFromDelta(dx: number, dy: number, prev: Facing): Facing {
+  // In isometric projection: screenDx = dx - dy (+right / -left), screenDy = dx + dy (+down/front / -up/back)
+  const sdx = dx - dy
+  const sdy = dx + dy
+  const right = Math.abs(sdx) < 0.001 ? prev === "se" || prev === "ne" : sdx > 0
+  const down = Math.abs(sdy) < 0.001 ? prev === "se" || prev === "sw" : sdy > 0
+  return down ? (right ? "se" : "sw") : right ? "ne" : "nw"
+}
+
 const AVATAR_CELL = 160
 const OUTLINE = "#14161c"
 
@@ -1396,9 +1405,9 @@ function drawNpcSprite(
       return
     }
 
-    // Exact same 2-bone natural bent-knee physics as our main avatar (knees ALWAYS bend naturally backward!)
-    const waistY = Math.round(sh * 0.56)
-    const kneeY = Math.round(sh * 0.78)
+    // Exact same 2-bone natural bent-knee physics as our main avatar (both legs bend naturally backward at the knees)
+    const waistY = Math.round(sh * 0.53)
+    const kneeY = Math.round(sh * 0.76)
     const splitX = Math.round(sw * 0.5)
     const scaleX = targetW / sw
     const scaleY = targetH / sh
@@ -1408,10 +1417,10 @@ function drawNpcSprite(
     const drawBentLeg = (sx: number, segW: number, hipX: number, phaseOffset: number) => {
       const ls = Math.sin(walkPhase + phaseOffset)
       const lc = Math.cos(walkPhase + phaseOffset)
-      // Negative = forward (+x), positive = backward (-x); kneeBend ALWAYS positive (natural backward bend!)
-      const thighAngle = -ls * 0.19
-      const kneeBend = Math.max(0.03, (lc * 0.5 + 0.5) * 0.3 + Math.max(0, -ls) * 0.14)
-      const hipLift = Math.max(0, lc) * 1.1
+      // Negative = forward (+x), positive = backward (-x); kneeBend ALWAYS positive (natural backward knee bend!)
+      const thighAngle = -ls * 0.22
+      const kneeBend = Math.max(0.03, (lc * 0.5 + 0.5) * 0.36 + Math.max(0, -ls) * 0.18)
+      const hipLift = Math.max(0, lc) * 1.3
 
       const px = ox + hipX * scaleX
       const py = oy + waistY * scaleY - hipLift
@@ -1447,6 +1456,7 @@ function drawNpcSprite(
       ctx.restore()
     }
 
+    // Both far leg and near leg articulate in exact 180-degree natural opposition
     drawBentLeg(splitX, sw - splitX, Math.round(sw * 0.56), Math.PI)
     drawBentLeg(0, splitX + 1, Math.round(sw * 0.44), 0)
 
@@ -1935,35 +1945,76 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           im.onload = () => {
             npcShadowsRef.current[key] = makeSilhouette(im)
           }
-          im.src = `/npcs/${key}.png`
+          im.src = `/npcs/${key}.png?v=2`
           npcImgsRef.current[key] = im
         }
       }
     }
     if (npcsRef.current.length === 0) {
+      const shuffle = <T,>(arr: T[]): T[] => {
+        const a = [...arr]
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          const tmp = a[i]
+          a[i] = a[j]
+          a[j] = tmp
+        }
+        return a
+      }
+
+      const facultyIds = shuffle(Array.from({ length: 23 }, (_, i) => i + 1))
       const agents: NpcAgent[] = []
-      // 1) Quiet 2-3 person faculty conversation clusters (fiskos) in Atrium, North Plaza & South Wing (7 faculty)
-      const chatSpots: [number, number, Facing][] = [
-        [13.6, 16.3, "se"],
-        [14.7, 15.9, "sw"],
-        [14.1, 17.0, "ne"],
-        [14.8, 7.4, "se"],
-        [15.9, 7.1, "sw"],
-        [15.8, 22.3, "se"],
-        [16.9, 22.0, "sw"],
-      ]
-      // 2) Calm tea & cookie reception lounge around the bistro tables (4 faculty)
-      const teaSpots: [number, number, Facing][] = [
+
+      // Pool of quiet 2-3 person conversation clusters across the museum — randomly sampled each visit
+      const chatClusters: [number, number, Facing][][] = shuffle([
+        [
+          [13.6, 16.3, "se"],
+          [14.7, 15.9, "sw"],
+          [14.1, 17.0, "ne"],
+        ],
+        [
+          [14.8, 7.4, "se"],
+          [15.9, 7.1, "sw"],
+        ],
+        [
+          [15.8, 22.3, "se"],
+          [16.9, 22.0, "sw"],
+        ],
+        [
+          [18.3, 15.6, "se"],
+          [19.4, 15.3, "sw"],
+        ],
+        [
+          [10.4, 13.5, "se"],
+          [11.4, 13.2, "sw"],
+        ],
+      ])
+      const isOpenFloor = (col: number, row: number) =>
+        map.grid[Math.floor(row)]?.[Math.floor(col)] === "floor"
+      const chosenChatSpots = chatClusters
+        .filter((cluster) => cluster.every(([c, r]) => isOpenFloor(c, r)))
+        .slice(0, 3)
+        .flat()
+        .slice(0, 6)
+
+      // Pool of tea & cookie reception spots around all 5 bistro tables — randomly sampled each visit
+      const teaPool: [number, number, Facing][] = shuffle([
         [30.45, 7.25, "se"],
         [31.75, 7.6, "sw"],
         [29.55, 10.25, "se"],
         [30.55, 4.4, "se"],
-      ]
+        [31.5, 9.2, "sw"],
+        [32.4, 6.8, "sw"],
+      ]).filter(([c, r]) => isOpenFloor(c, r))
+      const chosenTeaSpots = teaPool.slice(0, 4)
 
-      let fIdx = 0
-      for (const [col, row, facing] of chatSpots) {
-        fIdx++
-        const pad = String(fIdx).padStart(2, "0")
+      const shuffledSlots = shuffle(map.slots)
+      let cursor = 0
+
+      for (const [col, row, facing] of chosenChatSpots) {
+        if (cursor >= facultyIds.length) break
+        const id = facultyIds[cursor++]
+        const pad = String(id).padStart(2, "0")
         agents.push({
           key: `faculty-${pad}`,
           backKey: `faculty-back-${pad}`,
@@ -1973,15 +2024,17 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           facing,
           restFacing: facing,
           path: [],
-          wait: 16 + (fIdx % 5) * 6,
-          speed: 0.58 + (fIdx % 3) * 0.06,
+          wait: 8 + Math.random() * 18,
+          speed: 0.56 + Math.random() * 0.16,
           dist: 0,
-          phase: fIdx * 1.13,
+          phase: Math.random() * Math.PI * 2,
         })
       }
-      for (const [col, row, facing] of teaSpots) {
-        fIdx++
-        const pad = String(fIdx).padStart(2, "0")
+
+      for (const [col, row, facing] of chosenTeaSpots) {
+        if (cursor >= facultyIds.length) break
+        const id = facultyIds[cursor++]
+        const pad = String(id).padStart(2, "0")
         agents.push({
           key: `faculty-${pad}`,
           backKey: `faculty-back-${pad}`,
@@ -1991,20 +2044,20 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           facing,
           restFacing: facing,
           path: [],
-          wait: 18 + (fIdx % 4) * 7,
-          speed: 0.56 + (fIdx % 3) * 0.05,
+          wait: 10 + Math.random() * 18,
+          speed: 0.55 + Math.random() * 0.15,
           dist: 0,
-          phase: fIdx * 1.37,
+          phase: Math.random() * Math.PI * 2,
         })
       }
-      // 3) Remaining 12 faculty calmly admiring exhibition panels across all 3 wings (facing the wall!)
-      let slotCursor = 0
-      while (fIdx < 23) {
-        fIdx++
-        const pad = String(fIdx).padStart(2, "0")
-        const slot = map.slots[(slotCursor * 3 + 2) % map.slots.length]
-        slotCursor++
-        // Turn naturally toward the panel wall (facing "S" wall is north -> "ne"; facing "E" wall is west -> "nw")
+
+      // Remaining faculty start at random exhibition panels across all 3 wings
+      let slotIdx = 0
+      while (cursor < facultyIds.length) {
+        const id = facultyIds[cursor++]
+        const pad = String(id).padStart(2, "0")
+        const slot = shuffledSlots[slotIdx % shuffledSlots.length]
+        slotIdx++
         const wallFacing: Facing = slot.facing === "S" ? "ne" : "nw"
         agents.push({
           key: `faculty-${pad}`,
@@ -2015,12 +2068,27 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           facing: wallFacing,
           restFacing: wallFacing,
           path: [],
-          wait: 3 + (slotCursor % 8) * 3.2,
-          speed: 0.6 + (fIdx % 4) * 0.05,
+          wait: 1.5 + Math.random() * 14,
+          speed: 0.58 + Math.random() * 0.17,
           dist: 0,
-          phase: fIdx * 0.91,
+          phase: Math.random() * Math.PI * 2,
         })
       }
+
+      // Immediately start a random handful (5) strolling so the museum feels alive right away
+      const initialStrollers = shuffle(agents).slice(0, 5)
+      for (const npc of initialStrollers) {
+        if (map.slots.length > 0) {
+          const dest = map.slots[Math.floor(Math.random() * map.slots.length)]
+          const route = findPath(map.grid, npc.col, npc.row, dest.viewCol, dest.viewRow)
+          if (route.length > 0 && route.length <= 24) {
+            npc.path = route
+            npc.restFacing = dest.facing === "S" ? "ne" : "nw"
+            npc.role = "admire"
+          }
+        }
+      }
+
       npcsRef.current = agents
     }
     for (const show of shows) {
@@ -2167,7 +2235,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         } else if (map.grid[tryRow]?.[Math.floor(p.col)] === "floor") {
           p.row = ny
         }
-        p.facing = kdx >= 0 ? (kdy >= 0 ? "se" : "ne") : kdy >= 0 ? "sw" : "nw"
+        p.facing = facingFromDelta(kdx, kdy, p.facing)
         walking = true
       } else if (joystickRef.current.active && joystickRef.current.strength > 0.04) {
         const js = joystickRef.current
@@ -2190,7 +2258,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         } else if (map.grid[tryRow]?.[Math.floor(p.col)] === "floor") {
           p.row = ny
         }
-        p.facing = jdc >= 0 ? (jdr >= 0 ? "se" : "ne") : jdr >= 0 ? "sw" : "nw"
+        p.facing = facingFromDelta(jdc, jdr, p.facing)
         walking = true
       } else if (p.path.length > 0) {
         const next = p.path[0]
@@ -2215,7 +2283,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         } else {
           p.col += (dx / dist) * speed * dt
           p.row += (dy / dist) * speed * dt
-          p.facing = dx >= 0 ? (dy >= 0 ? "se" : "ne") : dy >= 0 ? "sw" : "nw"
+          p.facing = facingFromDelta(dx, dy, p.facing)
           walking = true
         }
       }
@@ -2285,8 +2353,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             npc.col += (dx / dist) * step
             npc.row += (dy / dist) * step
             npc.dist += step
-            // Full 4-direction isometric facing identical to our main avatar
-            npc.facing = dx >= 0 ? (dy >= 0 ? "se" : "ne") : dy >= 0 ? "sw" : "nw"
+            // Exact isometric 4-direction facing matching screen movement vector
+            npc.facing = facingFromDelta(dx, dy, npc.facing)
           }
         } else {
           npc.wait -= dt
@@ -2457,7 +2525,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               ns.y,
               npc.facing,
               isWalking,
-              npc.dist * Math.PI * 2.5,
+              npc.dist * Math.PI * 3.0,
               t,
               npc.phase,
               showBubble,
