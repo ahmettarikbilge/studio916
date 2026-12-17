@@ -1046,26 +1046,29 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           </span>
         </div>
         <div className="galleryControls">
-          <button
-            type="button"
-            aria-label="Uzaklaştır"
-            className="secondary"
-            onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
-          >
-            <ZoomOut size={17} />
-          </button>
-          <button
-            type="button"
-            aria-label="Yakınlaştır"
-            className="secondary"
-            onClick={() => setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))}
-          >
-            <ZoomIn size={17} />
-          </button>
           <button type="button" className="primary" onClick={onExit}>
             <Compass size={16} /> Akış
           </button>
         </div>
+      </div>
+
+      <div className="galleryZoom" aria-label="Yakınlaştırma">
+        <button
+          type="button"
+          aria-label="Yakınlaştır"
+          className="secondary"
+          onClick={() => setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))}
+        >
+          <ZoomIn size={17} />
+        </button>
+        <button
+          type="button"
+          aria-label="Uzaklaştır"
+          className="secondary"
+          onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
+        >
+          <ZoomOut size={17} />
+        </button>
       </div>
 
       <div className="galleryWings">
