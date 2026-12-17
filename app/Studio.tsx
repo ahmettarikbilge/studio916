@@ -25,7 +25,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const [likes,like]=useState<string[]>([]),[tip,notify]=useState(''),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0]),dragging=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0)
  const feed=data.items.length?data.items:examples
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
@@ -115,23 +115,53 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   try{if(navigator.share)await navigator.share({title:s.title,url})
   else{await navigator.clipboard.writeText(url);tell('Bağlantı kopyalandı')}}catch(err){if((err as Error).name!=='AbortError')open('Paylaş')}
  }
- function swipeMove(ev:PointerEvent){
-  if(!dragging.current||!ev.isPrimary)return
-  const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
-  if(Math.abs(y)>8&&Math.abs(y)>Math.abs(x)){
-   setDragY(y)
-  }
+ function swipeStart(ev:PointerEvent<HTMLElement>){
+  if(!ev.isPrimary||(ev.target as Element).closest('input'))return
+  drag.current=[ev.clientX,ev.clientY,performance.now(),0]
+  dragVel.current=0
+  dragging.current=true
+  swiping.current=false
  }
- function swipe(ev:PointerEvent){
-   if(!ev.isPrimary||(ev.target as Element).closest('input'))return
-   const wasDragging=dragging.current
-   dragging.current=false
-   if(!wasDragging){setDragY(0);return}
-   const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
-   if(Math.max(Math.abs(y),Math.abs(x))<42){setDragY(0);return}
-   skip.current=performance.now()+300;clearTimeout(tap.current);tap.current=0
-   if(Math.abs(y)>Math.abs(x))move(y<0?1:-1,y)
-   else{setDragY(0);if(x<0)open('Künye');else if(playing)go(idx)}
+ function swipeMove(ev:PointerEvent<HTMLElement>){
+  if(!dragging.current||!ev.isPrimary)return
+  const now=performance.now()
+  const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
+  if(!swiping.current){
+   if(Math.abs(y)>8&&Math.abs(y)>Math.abs(x)){
+    swiping.current=true
+    try{ev.currentTarget.setPointerCapture(ev.pointerId)}catch{}
+   }else{
+    return
+   }
+  }
+  const dt=Math.max(1,now-drag.current[2])
+  dragVel.current=(y-drag.current[3])/dt
+  drag.current[2]=now
+  drag.current[3]=y
+  setDragY(y)
+ }
+ function swipe(ev:PointerEvent<HTMLElement>){
+  if(!ev.isPrimary||(ev.target as Element).closest('input'))return
+  const wasDragging=dragging.current,wasSwiping=swiping.current
+  dragging.current=false
+  swiping.current=false
+  if(!wasDragging){setDragY(0);return}
+  const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
+  if(wasSwiping){
+   skip.current=performance.now()+350;clearTimeout(tap.current);tap.current=0
+   const h=ev.currentTarget.clientHeight||window.innerHeight||700
+   const fastFlick=Math.abs(dragVel.current)>0.32&&Math.abs(y)>22
+   if(Math.abs(y)>h*0.16||fastFlick)move(y<0?1:-1,y)
+   else setDragY(0)
+   return
+  }
+  if(Math.abs(x)>52&&Math.abs(x)>Math.abs(y)*1.3){
+   skip.current=performance.now()+350;clearTimeout(tap.current);tap.current=0
+   setDragY(0)
+   if(x<0)open('Künye');else if(playing)go(idx)
+  }else{
+   setDragY(0)
+  }
  }
  function press(){
    if(tap.current){clearTimeout(tap.current);tap.current=0;mark()}
@@ -169,11 +199,11 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  </section>}
  <section className={'screen '+(playing?'playing ':'')+(leaving?(direction<0?'enterDown':'enterUp'):'')+(dragY!==0?' dragging':'')} key={s.id+'-'+ep}
  style={dragY!==0?{transform:`translate3d(0,${dragY}px,0)`}:enterFrom!=null?{['--start-y' as string]:enterFrom+'px'}:undefined}
- onPointerDown={ev=>{if(ev.isPrimary&&!(ev.target as Element).closest('button,input')){drag.current=[ev.clientX,ev.clientY];dragging.current=true;ev.currentTarget.setPointerCapture(ev.pointerId)}}}
+ onPointerDown={swipeStart}
  onPointerMove={swipeMove}
  onPointerUp={swipe}
- onPointerCancel={()=>{dragging.current=false;setDragY(0)}}
- onClickCapture={ev=>{if(performance.now()<skip.current&&ev.detail)ev.stopPropagation()}}
+ onPointerCancel={()=>{dragging.current=false;swiping.current=false;setDragY(0)}}
+ onClickCapture={ev=>{if(performance.now()<skip.current)ev.stopPropagation()}}
  onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+380}}>
  <video className="film" ref={player} playsInline muted={!playing||muted} autoPlay loop={!playing} poster={poster} src={src}
  onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration);const last=read(s.id,{});if(playing&&last.ep===ep&&last.at>1&&last.at<v.duration-1)v.currentTime=last.at}}

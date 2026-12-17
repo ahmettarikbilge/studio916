@@ -1,7 +1,8 @@
 :root{color-scheme:dark;--gold:#ffd192;--bg:#0a0d14;--line:#ffffff1f;--bottom:env(safe-area-inset-bottom,0px);--top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
+html,body{overscroll-behavior:none}
 body{margin:0;background:var(--bg);color:#fffaf5;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-main{position:relative;display:grid;place-items:center;height:100vh;height:100dvh;isolation:isolate;overflow:hidden}
+main{position:relative;display:grid;place-items:center;height:100vh;height:100dvh;isolation:isolate;overflow:hidden;overscroll-behavior:none}
 button,a{font:inherit;cursor:pointer;text-decoration:none;background:none;color:inherit;border:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;min-height:44px;border-radius:13px;font-weight:600;-webkit-tap-highlight-color:transparent}
 button{font-size:14px}
 button:disabled{opacity:.55;cursor:wait}
