@@ -1,6 +1,6 @@
 "use client"
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
-import {Bookmark,Heart,Play,ListVideo,Clapperboard,UserRound,Compass,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Share2,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
+import {Heart,Play,ListVideo,Clapperboard,UserRound,Compass,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
 import {Gallery} from './Gallery'
 import {InstallApp,usePwaInit} from './InstallApp'
@@ -12,7 +12,8 @@ const examples:Show[]=stories.map((row,i)=>{
  return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 9:16 · Örnek yapım',term:'Tanıtım seçkisi'}
 })
 const empty:Data={admin:false,items:[],mine:[],account:''}
-const navigation=[['Keşfet',Compass],['Sergi',Landmark],['Diziler',Clapperboard],['Favoriler',Bookmark],['Panel',UserRound]] as const
+const navigation=[['Keşfet',Compass],['Sergi',Landmark],['Diziler',Clapperboard],['Panel',UserRound]] as const
+type LeavingSlide={key:string;poster:string;title:string;meta:string;story:string;dept:string;dir:number;startY:number}
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
 function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,JSON.stringify(value))}catch{}}
 const time=(t:number)=> Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -21,18 +22,19 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
- const [saved,save]=useState<string[]>([]),[likes,like]=useState<string[]>([]),[tip,notify]=useState(''),[error,setError]=useState(false)
+ const [likes,like]=useState<string[]>([]),[tip,notify]=useState(''),[error,setError]=useState(false)
+ const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0]),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0]),dragging=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0)
  const feed=data.items.length?data.items:examples
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
- const isSaved=saved.includes(s.id),isLiked=likes.includes(s.id)
+ const isLiked=likes.includes(s.id)
  function tell(m:string){notify(m);clearTimeout(alarm.current);alarm.current=window.setTimeout(()=>notify(''),2200)}
  async function load(){try{const v:Data=await api();setData(v);setError(false);return v}catch{setError(true);return empty}}
  async function reload(){await load();index(0);episode(-1)}
  useEffect(()=>{
-   save(read('saved',[]));like(read('likes',[]));mute(read('muted',false))
+   like(read('likes',[]));mute(read('muted',false))
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
@@ -41,7 +43,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
     const a=f.findIndex(item=>item.id===params.get('dizi'))
     if(a>=0)index(a)
    })
-   return ()=>{clearTimeout(alarm.current);clearTimeout(tap.current)}
+   return ()=>{clearTimeout(alarm.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current)}
  },[])
  useEffect(()=>{
   const last=read(s.id,{});setResume(last.ep>=0&&last.ep<s.episodes.length?last.ep:0)
@@ -56,15 +58,33 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(!playing||paused||!chrome)return
   const id=setTimeout(()=>show(false),3300);return()=>clearTimeout(id)
  },[playing,paused,chrome,ep])
- function go(n:number,e=-1,d=1){
+ function go(n:number,e=-1,d=1,animate=false,startOffset=0){
   const j=(n+feed.length)%feed.length
+  if(animate&&(j!==idx||e!==ep)){
+   clearTimeout(leaveTimer.current)
+   setLeaving({
+    key:s.id+'-'+ep+'-'+Date.now(),
+    poster,
+    title:playing?s.episodes[ep]:s.title,
+    meta:playing?s.title+' · '+(ep+1)+'. bölüm':s.genre+'  ·  '+s.episodes.length+' bölüm',
+    story:playing?'':s.story,
+    dept:playing?'':s.dept,
+    dir:d,
+    startY:startOffset
+   })
+   setEnterFrom(startOffset)
+   leaveTimer.current=window.setTimeout(()=>{setLeaving(null);setEnterFrom(null)},360)
+  }else{
+   setLeaving(null);setEnterFrom(null)
+  }
+  setDragY(0)
   dir(d);index(j);episode(e);open('');notify('')
   history.replaceState(null,'','/?dizi='+feed[j].id)
  }
- function move(d:number){
-  if(!playing){if(feed.length===1){open('Bölümler');return}go(idx+d,-1,d)}
-  else if(ep+d<0||ep+d>=s.episodes.length)go(idx,-1,d)
-  else go(idx,ep+d,d)
+ function move(d:number,startOffset=0){
+  if(!playing){if(feed.length===1){open('Bölümler');setDragY(0);return}go(idx+d,-1,d,true,startOffset)}
+  else if(ep+d<0||ep+d>=s.episodes.length)go(idx,-1,d,true,startOffset)
+  else go(idx,ep+d,d,true,startOffset)
  }
  function toggle(){
   if(!playing)return go(idx,resume)
@@ -83,29 +103,38 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   window.addEventListener('keydown',key)
   return()=>window.removeEventListener('keydown',key)
  })
- function mark(love:boolean){
-  const group=love?likes:saved, included=group.includes(s.id)
-  const next=included?group.filter(id=>id!==s.id):[...group,s.id]
-  if(love)like(next);else save(next)
-  remember(love?'likes':'saved',next)
-  tell(love?(included?'Beğeni kaldırıldı':'Beğendin'):(included?'Favorilerden çıkarıldı':'Favorilere eklendi'))
+ function mark(){
+  const included=likes.includes(s.id)
+  const next=included?likes.filter(id=>id!==s.id):[...likes,s.id]
+  like(next)
+  remember('likes',next)
+  tell(included?'Beğeni kaldırıldı':'Beğendin')
  }
  async function share(){
   const url=location.origin+'/?dizi='+s.id
   try{if(navigator.share)await navigator.share({title:s.title,url})
   else{await navigator.clipboard.writeText(url);tell('Bağlantı kopyalandı')}}catch(err){if((err as Error).name!=='AbortError')open('Paylaş')}
  }
+ function swipeMove(ev:PointerEvent){
+  if(!dragging.current||!ev.isPrimary)return
+  const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
+  if(Math.abs(y)>8&&Math.abs(y)>Math.abs(x)){
+   setDragY(y)
+  }
+ }
  function swipe(ev:PointerEvent){
    if(!ev.isPrimary||(ev.target as Element).closest('input'))return
+   const wasDragging=dragging.current
+   dragging.current=false
+   if(!wasDragging){setDragY(0);return}
    const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
-   if(Math.max(Math.abs(y),Math.abs(x))<36)return
+   if(Math.max(Math.abs(y),Math.abs(x))<42){setDragY(0);return}
    skip.current=performance.now()+300;clearTimeout(tap.current);tap.current=0
-   if(Math.abs(y)>Math.abs(x))move(y<0?1:-1)
-   else if(x<0)open('Künye')
-   else if(playing)go(idx)
+   if(Math.abs(y)>Math.abs(x))move(y<0?1:-1,y)
+   else{setDragY(0);if(x<0)open('Künye');else if(playing)go(idx)}
  }
  function press(){
-   if(tap.current){clearTimeout(tap.current);tap.current=0;mark(true)}
+   if(tap.current){clearTimeout(tap.current);tap.current=0;mark()}
    else tap.current=window.setTimeout(()=>{tap.current=0;toggle()},225)
  }
  function nav(title:string){
@@ -121,16 +150,31 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(fromGallery){setFromGallery(false);episode(-1);setMode('gallery')}
   else go(idx)
  }
- const visible=feed.filter(a=>(sheet!=='Favoriler'||saved.includes(a.id))&&(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
+ const visible=feed.filter(a=>(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
  const controls=chrome||paused||!playing
+ const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
  return mode==='gallery'?<Gallery shows={feed} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
- <section className={'screen '+(playing?'playing ':'')+(direction<0?'down':'')} key={s.id+'-'+ep}
- onPointerDown={ev=>{if(ev.isPrimary){drag.current=[ev.clientX,ev.clientY];if(!(ev.target as Element).closest('button,input'))ev.currentTarget.setPointerCapture(ev.pointerId)}}}
- onPointerUp={swipe} onClickCapture={ev=>{if(performance.now()<skip.current&&ev.detail)ev.stopPropagation()}}
- onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+330}}>
+ {peekShow&&<section className="screen peek" style={{transform:`translate3d(0,calc(${dragY<0?'100%':'-100%'} + ${dragY}px),0)`}} aria-hidden="true">
+ <img className="film" src={urlFor(peekShow,0)} alt=""/>
+ <div className="gradient"/>
+ <div className="overlay"><div className="info"><div className="meta">{peekShow.genre}  ·  {peekShow.episodes.length} bölüm</div><h1>{peekShow.title}</h1><p className="synopsis">{peekShow.story}</p><small>{peekShow.dept}</small></div></div>
+ </section>}
+ {leaving&&<section key={leaving.key} className={'screen leaving '+(leaving.dir<0?'down':'up')} style={{['--start-y' as string]:leaving.startY+'px'}} aria-hidden="true">
+ <img className="film" src={leaving.poster} alt=""/>
+ <div className="gradient"/>
+ <div className="overlay"><div className="info"><div className="meta">{leaving.meta}</div><h1>{leaving.title}</h1>{leaving.story&&<><p className="synopsis">{leaving.story}</p><small>{leaving.dept}</small></>}</div></div>
+ </section>}
+ <section className={'screen '+(playing?'playing ':'')+(leaving?(direction<0?'enterDown':'enterUp'):'')+(dragY!==0?' dragging':'')} key={s.id+'-'+ep}
+ style={dragY!==0?{transform:`translate3d(0,${dragY}px,0)`}:enterFrom!=null?{['--start-y' as string]:enterFrom+'px'}:undefined}
+ onPointerDown={ev=>{if(ev.isPrimary&&!(ev.target as Element).closest('button,input')){drag.current=[ev.clientX,ev.clientY];dragging.current=true;ev.currentTarget.setPointerCapture(ev.pointerId)}}}
+ onPointerMove={swipeMove}
+ onPointerUp={swipe}
+ onPointerCancel={()=>{dragging.current=false;setDragY(0)}}
+ onClickCapture={ev=>{if(performance.now()<skip.current&&ev.detail)ev.stopPropagation()}}
+ onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+380}}>
  <video className="film" ref={player} playsInline muted={!playing||muted} autoPlay loop={!playing} poster={poster} src={src}
  onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration);const last=read(s.id,{});if(playing&&last.ep===ep&&last.at>1&&last.at<v.duration-1)v.currentTime=last.at}}
  onTimeUpdate={ev=>{const v=ev.currentTarget;seek(v.currentTime);if(playing&&!v.ended)remember(s.id,{ep,at:v.currentTime})}}
@@ -145,9 +189,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {playing?<button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{mute(!muted);remember('muted',!muted)}}>{muted?<VolumeX/>:<Volume2/>}</button>:<div className="steps">{demo?'Örnek seçki':'Keşfet'} <span>{(idx%feed.length)+1} / {feed.length}</span></div>}
  </header>
  <div className="rail">
- <button aria-label="Beğen" aria-pressed={isLiked} onClick={()=>mark(true)}><Heart fill={isLiked?'currentColor':'none'}/></button>
- <button aria-label="Favorilere ekle" aria-pressed={isSaved} onClick={()=>mark(false)}><Bookmark fill={isSaved?'currentColor':'none'}/></button>
- <button aria-label="Paylaş" onClick={share}><Share2/></button>
+ <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
+ <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
  </div>
  <div className="info">
@@ -170,9 +213,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
  {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p><button className="primary wide" onClick={()=>open('Bölümler')}>Bölümleri gör</button></>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
- {['Diziler','Favoriler'].includes(sheet)&&<>
- {sheet==='Diziler'&&<><InstallApp/><input type="search" placeholder="Dizi, tür, dönem veya ekip ara" aria-label="Ara" value={query} onChange={ev=>search(ev.target.value)}/><select aria-label="Akademik bölüm" value={dept} onChange={ev=>filter(ev.target.value)}><option value="">Tüm akademik bölümler</option>{departments.map(d=><option key={d}>{d}</option>)}</select></>}
- {!visible.length&&<p>{sheet==='Favoriler'?'Yer imi simgesine dokunarak bu cihazda favori dizilerini saklayabilirsin.':'Eşleşen dizi bulunamadı.'}</p>}
+ {sheet==='Diziler'&&<>
+ <InstallApp/><input type="search" placeholder="Dizi, tür, dönem veya ekip ara" aria-label="Ara" value={query} onChange={ev=>search(ev.target.value)}/><select aria-label="Akademik bölüm" value={dept} onChange={ev=>filter(ev.target.value)}><option value="">Tüm akademik bölümler</option>{departments.map(d=><option key={d}>{d}</option>)}</select>
+ {!visible.length&&<p>Eşleşen dizi bulunamadı.</p>}
  <div className="grid">{visible.map(a=><button key={a.id} onClick={()=>go(feed.indexOf(a))}><img src={urlFor(a,0)} alt=""/><b>{a.title}</b><small>{a.genre} · {a.episodes.length} bölüm</small></button>)}</div>
  </>}
  </div></div>}

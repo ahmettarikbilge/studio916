@@ -12,8 +12,18 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
 .shell{position:relative;width:100%;height:100%;overflow:hidden;background:var(--bg);isolation:isolate;--gutter:clamp(17px,5.3vw,26px);--nav:calc(66px + var(--bottom))}
 .desktop,.pager{display:none}
 .screen,.gradient,.surface,.overlay,.film,.shade{position:absolute;inset:0;width:100%;height:100%}
-.screen{isolation:isolate;user-select:none;-webkit-user-select:none;touch-action:none;animation:arrive .3s ease-out;--dy:15%}
-.screen.down{--dy:-15%}
+.screen{isolation:isolate;user-select:none;-webkit-user-select:none;touch-action:none;will-change:transform;transition:transform .24s cubic-bezier(.22,1,.36,1)}
+.screen.dragging,.screen.peek{transition:none}
+.screen.peek,.screen.leaving{pointer-events:none}
+.screen.leaving{z-index:2}
+.screen.leaving.up{animation:leaveUp .34s cubic-bezier(.22,1,.36,1) forwards}
+.screen.leaving.down{animation:leaveDown .34s cubic-bezier(.22,1,.36,1) forwards}
+.screen.enterUp{animation:enterUp .34s cubic-bezier(.22,1,.36,1)}
+.screen.enterDown{animation:enterDown .34s cubic-bezier(.22,1,.36,1)}
+@keyframes leaveUp{from{transform:translate3d(0,var(--start-y,0px),0)}to{transform:translate3d(0,-100%,0)}}
+@keyframes leaveDown{from{transform:translate3d(0,var(--start-y,0px),0)}to{transform:translate3d(0,100%,0)}}
+@keyframes enterUp{from{transform:translate3d(0,calc(100% + var(--start-y,0px)),0)}to{transform:translate3d(0,0,0)}}
+@keyframes enterDown{from{transform:translate3d(0,calc(-100% + var(--start-y,0px)),0)}to{transform:translate3d(0,0,0)}}
 @keyframes arrive{from{transform:translateY(var(--dy));opacity:.35}}
 @media(prefers-reduced-motion:reduce){.screen,.drawer{animation:none!important}}
 .film{object-fit:cover;pointer-events:none}
