@@ -4,7 +4,7 @@ export const COLS = 26
 export const ROWS = 24
 export const TILE_W = 54
 export const TILE_H = 38
-export const WALL_H = 42
+export const WALL_H = 46
 export const SPAWN = { col: 12.5, row: 11.5 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
