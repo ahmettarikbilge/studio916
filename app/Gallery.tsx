@@ -959,6 +959,19 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     y: isoToScreen(SPAWN.col, SPAWN.row).y - 14,
   })
   const keysRef = useRef(new Set<string>())
+  const joystickRef = useRef({
+    pointerId: -1,
+    originX: 0,
+    originY: 0,
+    currX: 0,
+    currY: 0,
+    active: false,
+    vx: 0,
+    vy: 0,
+    strength: 0,
+    downWx: 0,
+    downWy: 0,
+  })
   const hitBoxesRef = useRef<HitBox[]>([])
   const mailboxHitRef = useRef<MailboxHit | null>(null)
   const hoverMailboxRef = useRef(false)
@@ -1197,6 +1210,29 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
         p.facing = kdx >= 0 ? (kdy >= 0 ? "se" : "ne") : kdy >= 0 ? "sw" : "nw"
         walking = true
+      } else if (joystickRef.current.active && joystickRef.current.strength > 0.04) {
+        const js = joystickRef.current
+        p.path = []
+        p.pendingSlot = null
+        p.pendingMailbox = false
+        const jdc = (js.vx / 27 + js.vy / 19) / 2
+        const jdr = (js.vy / 19 - js.vx / 27) / 2
+        const jlen = Math.hypot(jdc, jdr) || 1
+        const jSpeed = speed * (0.38 + 0.62 * js.strength)
+        const nx = p.col + (jdc / jlen) * jSpeed * dt
+        const ny = p.row + (jdr / jlen) * jSpeed * dt
+        const tryCol = Math.floor(nx)
+        const tryRow = Math.floor(ny)
+        if (map.grid[tryRow]?.[tryCol] === "floor") {
+          p.col = nx
+          p.row = ny
+        } else if (map.grid[Math.floor(p.row)]?.[tryCol] === "floor") {
+          p.col = nx
+        } else if (map.grid[tryRow]?.[Math.floor(p.col)] === "floor") {
+          p.row = ny
+        }
+        p.facing = jdc >= 0 ? (jdr >= 0 ? "se" : "ne") : jdr >= 0 ? "sw" : "nw"
+        walking = true
       } else if (p.path.length > 0) {
         const next = p.path[0]
         const dx = next.col - p.col
@@ -1412,6 +1448,52 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       hitBoxesRef.current = hitBoxes
       ctx.restore()
 
+      // Draw translucent floating virtual joystick in screen space when active
+      if (joystickRef.current.active) {
+        const js = joystickRef.current
+        const maxR = 46
+        const dx = js.currX - js.originX
+        const dy = js.currY - js.originY
+        const dist = Math.hypot(dx, dy)
+        const clamped = Math.min(maxR, dist)
+        const kx = dist > 0.001 ? js.originX + (dx / dist) * clamped : js.originX
+        const ky = dist > 0.001 ? js.originY + (dy / dist) * clamped : js.originY
+
+        ctx.save()
+        // Outer base ring
+        ctx.fillStyle = "rgba(11, 16, 26, 0.36)"
+        ctx.strokeStyle = "rgba(255, 209, 146, 0.55)"
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(js.originX, js.originY, maxR, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+
+        // Subtle inner guide ring
+        ctx.strokeStyle = "rgba(255, 209, 146, 0.2)"
+        ctx.lineWidth = 1
+        ctx.beginPath()
+        ctx.arc(js.originX, js.originY, maxR * 0.5, 0, Math.PI * 2)
+        ctx.stroke()
+
+        // Directional ticks (N, E, S, W)
+        ctx.fillStyle = "rgba(255, 209, 146, 0.5)"
+        ctx.fillRect(js.originX - 1.5, js.originY - maxR + 5, 3, 5)
+        ctx.fillRect(js.originX - 1.5, js.originY + maxR - 10, 3, 5)
+        ctx.fillRect(js.originX - maxR + 5, js.originY - 1.5, 5, 3)
+        ctx.fillRect(js.originX + maxR - 10, js.originY - 1.5, 5, 3)
+
+        // Thumb knob
+        ctx.fillStyle = "rgba(255, 209, 146, 0.82)"
+        ctx.strokeStyle = "#0e121a"
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.arc(kx, ky, 18, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.stroke()
+        ctx.restore()
+      }
+
       raf = requestAnimationFrame(render)
     }
 
@@ -1460,9 +1542,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     return Boolean(mb && Math.abs(wx - mb.cx) <= mb.rx && Math.abs(wy - mb.cy) <= mb.ry)
   }
 
-  function handlePointerDown(ev: ReactPointerEvent<HTMLCanvasElement>) {
-    if (!ev.isPrimary) return
-    const { wx, wy } = toWorld(ev)
+  function handleTapAt(wx: number, wy: number) {
     if (isHitMailbox(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (MAILBOX.col + 0.5), p.row - (MAILBOX.row + 0.5))
@@ -1482,7 +1562,62 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     walkTo(tile.col, tile.row, null)
   }
 
+  function handlePointerDown(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    if (!ev.isPrimary) return
+    const rect = ev.currentTarget.getBoundingClientRect()
+    const sx = ev.clientX - rect.left
+    const sy = ev.clientY - rect.top
+    const { wx, wy } = toWorld(ev)
+    joystickRef.current = {
+      pointerId: ev.pointerId,
+      originX: sx,
+      originY: sy,
+      currX: sx,
+      currY: sy,
+      active: false,
+      vx: 0,
+      vy: 0,
+      strength: 0,
+      downWx: wx,
+      downWy: wy,
+    }
+    try {
+      ev.currentTarget.setPointerCapture(ev.pointerId)
+    } catch {
+      // ignore if capture is unavailable
+    }
+  }
+
   function handlePointerMove(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    const js = joystickRef.current
+    if (js.pointerId === ev.pointerId) {
+      const rect = ev.currentTarget.getBoundingClientRect()
+      const sx = ev.clientX - rect.left
+      const sy = ev.clientY - rect.top
+      js.currX = sx
+      js.currY = sy
+      const dx = sx - js.originX
+      const dy = sy - js.originY
+      const dist = Math.hypot(dx, dy)
+      if (!js.active && dist > 12) {
+        js.active = true
+        const p = playerRef.current
+        p.path = []
+        p.pendingSlot = null
+        p.pendingMailbox = false
+        p.targetMarker = null
+      }
+      if (js.active) {
+        const maxR = 46
+        js.strength = Math.min(1, Math.max(0, (dist - 6) / (maxR - 6)))
+        if (dist > 4) {
+          js.vx = dx / dist
+          js.vy = dy / dist
+        }
+      }
+      return
+    }
+
     if (ev.pointerType !== "mouse") return
     const { wx, wy } = toWorld(ev)
     const mbHit = isHitMailbox(wx, wy)
@@ -1496,6 +1631,38 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       hoverIdRef.current = id
       setHoveredSlot(hit)
     }
+  }
+
+  function handlePointerUp(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    const js = joystickRef.current
+    if (js.pointerId !== ev.pointerId) return
+    const wasJoystick = js.active
+    const { downWx, downWy } = js
+    js.pointerId = -1
+    js.active = false
+    js.vx = 0
+    js.vy = 0
+    js.strength = 0
+    try {
+      if (ev.currentTarget.hasPointerCapture(ev.pointerId)) {
+        ev.currentTarget.releasePointerCapture(ev.pointerId)
+      }
+    } catch {
+      // ignore
+    }
+    if (!wasJoystick) {
+      handleTapAt(downWx, downWy)
+    }
+  }
+
+  function handlePointerCancel(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    const js = joystickRef.current
+    if (js.pointerId !== ev.pointerId) return
+    js.pointerId = -1
+    js.active = false
+    js.vx = 0
+    js.vy = 0
+    js.strength = 0
   }
 
   const wingInfo = WINGS[activeWing]
@@ -1525,6 +1692,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         style={{ cursor: hoveredSlot || hoverMailbox ? "pointer" : "crosshair" }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
       />
 
       <div className="galleryTop">
