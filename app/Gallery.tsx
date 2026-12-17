@@ -426,11 +426,11 @@ function drawCampusModel(
   modelImg: HTMLImageElement | null,
   _modelShadow: HTMLCanvasElement | null,
 ) {
-  // Exact 3x3 isometric square display table centered in the atrium (tiles col-2..col, row-2..row)
-  const inset = 0.14
-  const c0 = col - 2 + inset
+  // Exact 4x2 isometric rectangular display table centered in the atrium (tiles col-3..col, row-1..row)
+  const inset = 0.12
+  const c0 = col - 3 + inset
   const c1 = col + 1 - inset
-  const r0 = row - 2 + inset
+  const r0 = row - 1 + inset
   const r1 = row + 1 - inset
 
   const fN = isoToScreen(c0, r0)
@@ -445,7 +445,7 @@ function drawCampusModel(
   const tS = { x: fS.x, y: fS.y - tableH }
   const tW = { x: fW.x, y: fW.y - tableH }
 
-  // 1. Cast floor shadow under the square museum table
+  // 1. Cast floor shadow under the rectangular museum table
   ctx.save()
   ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
   ctx.beginPath()
@@ -474,14 +474,12 @@ function drawCampusModel(
     ctx.strokeRect(x, y, lw, lh)
   }
 
-  // Back leg subtle, then West, East, and front South leg
   drawLeg(fN.x, fN.y + 2, true)
-  drawLeg(fW.x + 6, fW.y - 1)
-  drawLeg(fE.x - 6, fE.y - 1)
+  drawLeg(fW.x + 5, fW.y - 1)
+  drawLeg(fE.x - 5, fE.y - 1)
   drawLeg(fS.x, fS.y - 3)
 
   // 3. Wooden tabletop apron (left-front and right-front faces)
-  // Left-front bevel (tW -> tS)
   ctx.fillStyle = "#6c4529"
   ctx.beginPath()
   ctx.moveTo(tW.x, tW.y)
@@ -494,7 +492,6 @@ function drawCampusModel(
   ctx.lineWidth = 1.4
   ctx.stroke()
 
-  // Right-front bevel (tS -> tE)
   ctx.fillStyle = "#4d2f1b"
   ctx.beginPath()
   ctx.moveTo(tS.x, tS.y)
@@ -505,7 +502,7 @@ function drawCampusModel(
   ctx.fill()
   ctx.stroke()
 
-  // 4. Square isometric tabletop surface (warm oak frame + museum stone/linen display mat)
+  // 4. Rectangular isometric tabletop surface (warm oak frame + museum display mat)
   ctx.fillStyle = "#8a5c3a"
   ctx.beginPath()
   ctx.moveTo(tN.x, tN.y)
@@ -518,49 +515,45 @@ function drawCampusModel(
   ctx.lineWidth = 1.5
   ctx.stroke()
 
-  // Inner museum display mat inset
-  const m = 0.12
-  const mN = { x: tN.x, y: tN.y + (tS.y - tN.y) * m }
-  const mS = { x: tS.x, y: tS.y - (tS.y - tN.y) * m }
-  const mW = { x: tW.x + (tE.x - tW.x) * m, y: tW.y }
-  const mE = { x: tE.x - (tE.x - tW.x) * m, y: tE.y }
+  // Inner museum display mat inset (exact parallel isometric rectangle)
+  const mN = isoToScreen(c0 + 0.16, r0 + 0.16)
+  const mE = isoToScreen(c1 - 0.16, r0 + 0.16)
+  const mS = isoToScreen(c1 - 0.16, r1 - 0.16)
+  const mW = isoToScreen(c0 + 0.16, r1 - 0.16)
   ctx.fillStyle = "#d9d0be"
   ctx.beginPath()
-  ctx.moveTo(mN.x, mN.y)
-  ctx.lineTo(mE.x, mE.y)
-  ctx.lineTo(mS.x, mS.y)
-  ctx.lineTo(mW.x, mW.y)
+  ctx.moveTo(mN.x, mN.y - tableH)
+  ctx.lineTo(mE.x, mE.y - tableH)
+  ctx.lineTo(mS.x, mS.y - tableH)
+  ctx.lineTo(mW.x, mW.y - tableH)
   ctx.closePath()
   ctx.fill()
   ctx.strokeStyle = "#5c3b23"
   ctx.lineWidth = 1.1
   ctx.stroke()
 
-  // 5. Miniature 3-block campus diorama positioned diagonally across the square tabletop (zero distortion!)
+  // 5. Miniature 3-block campus diorama with exact isometric affine alignment:
+  // Maps BOTH diorama base edges (m1=+0.187, m2=-0.766) to exact museum isometric slopes (±38/54 = ±0.704)
+  // while keeping vertical building lines 100% upright (c=0, d=1)!
   if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
-  const centerX = (tN.x + tS.x) / 2
-  const centerY = (tN.y + tS.y) / 2
-  const dw = 128
-  const dh = dw * (modelImg.naturalHeight / modelImg.naturalWidth)
 
-  // Soft contact shadow on the display mat beneath the diorama base
+  const scale = 0.59
+  const a = 0.677 * scale
+  const b = 0.2895 * scale
+  const d = scale
+  // Align diorama frontmost base vertex (230, 151) cleanly centered inside the inner mat
+  const anchorX = mS.x + 2
+  const anchorY = mS.y - tableH - 3
+  const tx = anchorX - a * 230
+  const ty = anchorY - (b * 230 + d * 151)
+
   ctx.save()
-  ctx.fillStyle = "rgba(18, 20, 28, 0.24)"
-  ctx.beginPath()
-  ctx.ellipse(centerX + 4, centerY + 6, dw * 0.43, dh * 0.28, 0.08, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-
+  ctx.transform(a, b, 0, d, tx, ty)
   const prevSmooth = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(
-    modelImg,
-    Math.round(centerX - dw / 2),
-    Math.round(centerY - dh * 0.62),
-    Math.round(dw),
-    Math.round(dh),
-  )
+  ctx.drawImage(modelImg, 0, 0)
   ctx.imageSmoothingEnabled = prevSmooth
+  ctx.restore()
 }
 
 function drawFloorWallShadow(

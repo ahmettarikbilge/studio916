@@ -155,17 +155,17 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
   for (let r = 19; r <= 22; r++) setWall(23, r, "gorsel")
 
-  // Centerpiece Square Display Table (3x3 tiles: col 15..17, row 13..15) with diagonal Campus Diorama
-  // + Symmetric Flanking Ceremonial Flagpoles behind its left and right corners (depth 27 < table front depth 32)
+  // Centerpiece Rectangular Display Table (4x2 tiles: col 15..18, row 14..15) with exact isometric-projected Campus Diorama
+  // + Side-by-side Ceremonial Flagpoles close together on the left, Turkish flag in front (depth 27 > 26)
   const decor: MuseumMap["decor"] = [
-    { col: 13, row: 14, kind: "flag-itu" },
-    { col: 16, row: 11, kind: "flag-tr" },
-    { col: 17, row: 15, kind: "campus-model" },
+    { col: 12, row: 14, kind: "flag-itu" },
+    { col: 13, row: 14, kind: "flag-tr" },
+    { col: 18, row: 15, kind: "campus-model" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
-  for (let r = 13; r <= 15; r++) {
-    for (let c = 15; c <= 17; c++) {
-      if (c === 17 && r === 15) continue
+  for (let r = 14; r <= 15; r++) {
+    for (let c = 15; c <= 18; c++) {
+      if (c === 18 && r === 15) continue
       grid[r][c] = "campus-pad"
     }
   }
