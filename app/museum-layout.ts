@@ -168,7 +168,7 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
   for (let c = 5; c <= 14; c++) setWall(c, 25, "gorsel")
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
-  for (let r = 19; r <= 21; r++) setWall(23, r, "gorsel")
+  for (let r = 19; r <= 20; r++) setWall(23, r, "gorsel")
 
   // Ceremonial Flagpoles side-by-side in Center Atrium
   // + Compact 3x2 Rectangular Display Table with 3D Sutluce Campus Model in North Plaza (col 16..18, row 4..5)

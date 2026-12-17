@@ -1739,9 +1739,9 @@ function drawWelcomeBannerSlice(
   col: number,
   row: number,
 ) {
-  // Spans burgundy East-facing wall at col = 23, row = 13..18 (6 tiles total)
+  // Spans East-facing wall at col = 23, row = 14..19 (6 tiles: 1 green + 5 burgundy, leaving 1 green left & 1 burgundy right)
   const totalTiles = 6
-  const tileIdx = 18 - row // 0 at bottom-left (r=18) -> 5 at top-right (r=13)
+  const tileIdx = 19 - row // 0 at bottom-left (r=19) -> 5 at top-right (r=14)
   if (tileIdx < 0 || tileIdx >= totalTiles) return
 
   const p0 = isoToScreen(col + 1, row + 1)
@@ -2680,7 +2680,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
               Math.round(top.x - TILE_W / 2),
               Math.round(top.y - WALL_H),
             )
-            if (c === 23 && r >= 13 && r <= 18 && welcomeBannerRef.current) {
+            if (c === 23 && r >= 14 && r <= 19 && welcomeBannerRef.current) {
               drawWelcomeBannerSlice(ctx, welcomeBannerRef.current, c, r)
             }
             const wallPanels = panelsByWall.get(`${c},${r}`)
