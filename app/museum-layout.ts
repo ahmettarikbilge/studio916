@@ -161,7 +161,7 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
   // + Red Vintage Mailbox with Messenger Pigeon at Green/Red Junction (col 26, row 17)
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-itu" },
-    { col: 17, row: 14, kind: "flag-tr" },
+    { col: 16, row: 13, kind: "flag-tr" },
     { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
   ]
