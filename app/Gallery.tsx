@@ -401,26 +401,32 @@ function drawCampusModel(
   modelImg: HTMLImageElement | null,
   modelShadow: HTMLCanvasElement | null,
 ) {
-  // Anchor centered along col-1.5 (tiles 11..14) flush in front of the horizontal blue wall (row-1)
-  const c = isoToScreen(col - 1.4, row + 0.85)
+  // Seat both back legs cleanly on the floor baseboard right in front of the blue wall (row=9, col=11..14)
+  // and apply vertical shear (b=0.40) so vertical building lines stay dead-straight while the table & roof match the exact wall slope!
+  const c = isoToScreen(col - 1.25, row + 1.32)
   if (!modelImg || !modelImg.complete || modelImg.naturalWidth === 0) return
 
-  const w = 148
+  const w = 128
   const h = w * (modelImg.naturalHeight / modelImg.naturalWidth)
+  const wallShear = 0.4
 
   if (modelShadow) {
     ctx.save()
-    ctx.translate(c.x + 6, c.y + 4)
+    ctx.translate(c.x + 8, c.y + 5)
     ctx.globalAlpha = 0.22
-    ctx.transform(1, 0, 0.42, 0.26, 0, 0)
-    ctx.drawImage(modelShadow, -w / 2, -h + 8, w, h)
+    ctx.transform(1, wallShear, 0.42, 0.26, 0, 0)
+    ctx.drawImage(modelShadow, -w / 2, -h + 4, w, h)
     ctx.restore()
   }
 
+  ctx.save()
+  ctx.translate(Math.round(c.x), Math.round(c.y))
+  ctx.transform(1, wallShear, 0, 1, 0, 0)
   const prevSmooth = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(modelImg, Math.round(c.x - w / 2), Math.round(c.y - h + 10), Math.round(w), Math.round(h))
+  ctx.drawImage(modelImg, Math.round(-w / 2), Math.round(-h + 4), Math.round(w), Math.round(h))
   ctx.imageSmoothingEnabled = prevSmooth
+  ctx.restore()
 }
 
 function drawFloorWallShadow(
