@@ -1,7 +1,8 @@
 "use client"
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
-import {Bookmark,Heart,Play,ListVideo,Clapperboard,UserRound,Compass,X,ChevronUp,ChevronDown,ChevronsUp,Info,Share2,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
+import {Bookmark,Heart,Play,ListVideo,Clapperboard,UserRound,Compass,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Share2,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
+import {Gallery} from './Gallery'
 import {InstallApp,usePwaInit} from './InstallApp'
 import {api} from './api-client'
 import {departments,urlFor,type Show,type Data} from './model'
@@ -11,7 +12,7 @@ const examples:Show[]=stories.map((row,i)=>{
  return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 9:16 · Örnek yapım',term:'Tanıtım seçkisi'}
 })
 const empty:Data={admin:false,items:[],mine:[],account:''}
-const navigation=[['Keşfet',Compass],['Diziler',Clapperboard],['Favoriler',Bookmark],['Panel',UserRound]] as const
+const navigation=[['Keşfet',Compass],['Sergi',Landmark],['Diziler',Clapperboard],['Favoriler',Bookmark],['Panel',UserRound]] as const
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
 function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,JSON.stringify(value))}catch{}}
 const time=(t:number)=> Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -19,6 +20,7 @@ function Brand(){return <span className="brand">STUDIO <b>9:16</b></span>}
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
+ const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
  const [saved,save]=useState<string[]>([]),[likes,like]=useState<string[]>([]),[tip,notify]=useState(''),[error,setError]=useState(false)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
  const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0]),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0)
@@ -33,6 +35,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    save(read('saved',[]));like(read('likes',[]));mute(read('muted',false))
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
+   if(params.get('mod')==='sergi')setMode('gallery')
    load().then(v=>{
     const f=v.items.length?v.items:examples
     const a=f.findIndex(item=>item.id===params.get('dizi'))
@@ -46,9 +49,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  },[s.id,ep])
  useEffect(()=>{
   const v=player.current;if(!v)return
-  if(sheet)v.pause()
+  if(sheet||mode==='gallery')v.pause()
   else {v.muted=!playing||muted;v.play().catch(()=>{if(v===player.current)pause(true)})}
- },[sheet,ep,s.id])
+ },[sheet,ep,s.id,mode])
  useEffect(()=>{
   if(!playing||paused||!chrome)return
   const id=setTimeout(()=>show(false),3300);return()=>clearTimeout(id)
@@ -70,6 +73,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  useEffect(()=>{
   function key(ev:KeyboardEvent){
+   if(mode==='gallery')return
    if(sheet){if(ev.key==='Escape')open('');return}
    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();move(ev.key==='ArrowDown'?1:-1)}
    if(ev.key==='Escape'&&playing)go(idx)
@@ -105,12 +109,21 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    else tap.current=window.setTimeout(()=>{tap.current=0;toggle()},225)
  }
  function nav(title:string){
-  if(title==='Keşfet')go(idx)
+  if(title==='Keşfet'){setFromGallery(false);setMode('feed');go(idx)}
+  else if(title==='Sergi'){open('');setMode('gallery')}
   else{filter('');search('');open(title);if(title==='Panel')void load()}
+ }
+ function watchFromGallery(show:Show,epIndex=0){
+  const target=feed.findIndex(item=>item.id===show.id)
+  if(target>=0){setFromGallery(true);setMode('feed');go(target,epIndex)}
+ }
+ function backFromPlayer(){
+  if(fromGallery){setFromGallery(false);episode(-1);setMode('gallery')}
+  else go(idx)
  }
  const visible=feed.filter(a=>(sheet!=='Favoriler'||saved.includes(a.id))&&(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
  const controls=chrome||paused||!playing
- return <main>
+ return mode==='gallery'?<Gallery shows={feed} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
@@ -128,7 +141,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {playing&&demo&&<p className="captions">{s.captions?.[ep][Math.min(Math.floor(elapsed/4),2)]}</p>}
  {playing&&paused&&<button className="bigplay" onClick={toggle} aria-label="Devam et"><Play fill="currentColor"/></button>}
  <div className={'overlay '+(!controls?'hide':'')}>
- <header>{playing?<button onClick={()=>go(idx)}><Undo2 size={19}/> Keşfet</button>:<Brand/>}
+ <header>{playing?<button onClick={backFromPlayer}><Undo2 size={19}/> {fromGallery?'Sergi':'Keşfet'}</button>:<Brand/>}
  {playing?<button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{mute(!muted);remember('muted',!muted)}}>{muted?<VolumeX/>:<Volume2/>}</button>:<div className="steps">{demo?'Örnek seçki':'Keşfet'} <span>{(idx%feed.length)+1} / {feed.length}</span></div>}
  </header>
  <div className="rail">
