@@ -37,40 +37,47 @@ type Facing = "se" | "sw" | "ne" | "nw"
 const AVATAR_CELL = 160
 const OUTLINE = "#14161c"
 
+type AvatarPose = "idle" | "think" | "walkA" | "walkB"
+
 function drawAvatarSprite(
   ctx: CanvasRenderingContext2D,
-  sheet: HTMLImageElement | null,
+  frontSheet: HTMLImageElement | null,
+  backSheet: HTMLImageElement | null,
   x: number,
   y: number,
   facing: Facing,
-  step: number,
-  walking: boolean,
+  pose: AvatarPose,
+  time: number,
 ) {
-  const frame = walking ? Math.floor(step * 4) % 2 : 0
-  const bob = walking ? Math.abs(Math.sin(step * Math.PI * 2)) * 2.2 : 0
+  const isBack = facing === "ne" || facing === "nw"
+  const sheet = isBack ? backSheet : frontSheet
   const flip = facing === "sw" || facing === "nw" ? -1 : 1
-  const row = facing === "ne" || facing === "nw" ? 1 : 0
+  const bob = pose === "walkA" || pose === "walkB" ? 1.4 : 0
+
+  const cellCol = pose === "think" || pose === "walkB" ? 1 : 0
+  const cellRow = pose === "walkA" || pose === "walkB" ? 1 : 0
 
   ctx.save()
   ctx.translate(x, y)
 
-  // Soft grounded museum floor shadow
+  // Soft grounded museum floor shadow under both feet
   ctx.fillStyle = "rgba(12, 14, 22, 0.36)"
   ctx.beginPath()
-  ctx.ellipse(0, 1.5, 13, 6.5, 0, 0, Math.PI * 2)
+  ctx.ellipse(0, 1.5, 13, 6.2, 0, 0, Math.PI * 2)
   ctx.fill()
 
+  ctx.save()
   ctx.translate(0, -bob)
   ctx.scale(flip, 1)
 
   if (sheet && sheet.complete && sheet.naturalWidth > 0) {
     const prevSmooth = ctx.imageSmoothingEnabled
     ctx.imageSmoothingEnabled = false
-    const drawSize = 58
+    const drawSize = 60
     ctx.drawImage(
       sheet,
-      frame * AVATAR_CELL,
-      row * AVATAR_CELL,
+      cellCol * AVATAR_CELL,
+      cellRow * AVATAR_CELL,
       AVATAR_CELL,
       AVATAR_CELL,
       -drawSize / 2,
@@ -82,6 +89,33 @@ function drawAvatarSprite(
   } else {
     ctx.fillStyle = "#2b303a"
     ctx.fillRect(-7, -34, 14, 32)
+  }
+  ctx.restore()
+
+  // Subtle pixel thought bubble while admiring a painting in front of a wall
+  if (pose === "think") {
+    const floatY = Math.sin(time * 2.6) * 2
+    const bx = 14
+    const by = -62 + floatY
+    ctx.fillStyle = "#fffaf0"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 1.4
+    // Small trailing dots
+    ctx.fillRect(bx - 7, by + 11, 3, 3)
+    ctx.strokeRect(bx - 7, by + 11, 3, 3)
+    ctx.fillRect(bx - 3, by + 7, 4, 4)
+    ctx.strokeRect(bx - 3, by + 7, 4, 4)
+    // Thought cloud pill
+    ctx.beginPath()
+    ctx.roundRect(bx - 1, by - 7, 22, 13, 6)
+    ctx.fill()
+    ctx.stroke()
+    // Animated 3 dots inside
+    const activeDot = Math.floor(time * 2.5) % 3
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i === activeDot ? "#c48c2c" : "#5e6573"
+      ctx.fillRect(bx + 4 + i * 5, by - 2, 2.5, 2.5)
+    }
   }
 
   ctx.restore()
@@ -237,7 +271,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     col: SPAWN.col,
     row: SPAWN.row,
     facing: "se" as Facing,
-    step: 0,
+    dist: 0,
+    idleTime: 0,
     path: [] as { col: number; row: number }[],
     pendingSlot: null as PanelSlot | null,
     targetMarker: null as { col: number; row: number; ttl: number } | null,
@@ -249,7 +284,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const keysRef = useRef(new Set<string>())
   const hitBoxesRef = useRef<HitBox[]>([])
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
-  const avatarRef = useRef<HTMLImageElement | null>(null)
+  const frontAvatarRef = useRef<HTMLImageElement | null>(null)
+  const backAvatarRef = useRef<HTMLImageElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
@@ -260,10 +296,15 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const [hoveredSlot, setHoveredSlot] = useState<PanelSlot | null>(null)
 
   useEffect(() => {
-    if (!avatarRef.current) {
-      const av = new Image()
-      av.src = "/avatar-sheet.png"
-      avatarRef.current = av
+    if (!frontAvatarRef.current) {
+      const avF = new Image()
+      avF.src = "/avatar-front.png"
+      frontAvatarRef.current = avF
+    }
+    if (!backAvatarRef.current) {
+      const avB = new Image()
+      avB.src = "/avatar-back.png"
+      backAvatarRef.current = avB
     }
     for (const show of shows) {
       const src = urlFor(show, 0)
@@ -344,7 +385,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       }
 
       const p = playerRef.current
-      const speed = 4.8
+      const prevCol = p.col
+      const prevRow = p.row
+      const speed = 3.8
       let walking = false
 
       const keys = keysRef.current
@@ -407,7 +450,35 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
       }
 
-      p.step += dt * (walking ? 2.4 : 0.8)
+      const moved = Math.hypot(p.col - prevCol, p.row - prevRow)
+      if (walking && moved > 0.0005) {
+        p.dist += moved
+        p.idleTime = 0
+      } else {
+        p.idleTime += dt
+      }
+
+      // Determine grounded pose: 4-frame distance-synced walk cycle, idle standing, or thinking in front of wall/painting
+      let pose: AvatarPose = "idle"
+      if (walking && moved > 0.0005) {
+        const cycle: AvatarPose[] = ["walkA", "idle", "walkB", "idle"]
+        pose = cycle[Math.floor(p.dist / 0.3) % 4]
+      } else {
+        const pc = Math.max(0, Math.min(COLS - 1, Math.floor(p.col)))
+        const pr = Math.max(0, Math.min(ROWS - 1, Math.floor(p.row)))
+        const wallNorth = pr > 0 && map.grid[pr - 1]?.[pc] === "wall"
+        const wallWest = pc > 0 && map.grid[pr]?.[pc - 1] === "wall"
+        if (wallNorth || wallWest) {
+          // Turn naturally toward the wall / artwork and enter thinking pose
+          p.facing = wallNorth ? "ne" : "nw"
+          pose = "think"
+        } else if (p.idleTime > 2.2) {
+          pose = "think"
+        } else {
+          pose = "idle"
+        }
+      }
+
       if (p.targetMarker) {
         p.targetMarker.ttl -= dt
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
@@ -529,12 +600,30 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         }
 
         if (!playerDrawn && depth === playerDepth) {
-          drawAvatarSprite(ctx, avatarRef.current, pScreen.x, pScreen.y, p.facing, p.step, walking)
+          drawAvatarSprite(
+            ctx,
+            frontAvatarRef.current,
+            backAvatarRef.current,
+            pScreen.x,
+            pScreen.y,
+            p.facing,
+            pose,
+            t,
+          )
           playerDrawn = true
         }
       }
       if (!playerDrawn) {
-        drawAvatarSprite(ctx, avatarRef.current, pScreen.x, pScreen.y, p.facing, p.step, walking)
+        drawAvatarSprite(
+          ctx,
+          frontAvatarRef.current,
+          backAvatarRef.current,
+          pScreen.x,
+          pScreen.y,
+          p.facing,
+          pose,
+          t,
+        )
       }
 
       hitBoxesRef.current = hitBoxes
