@@ -1,6 +1,6 @@
 "use client"
-import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react"
-import { Clapperboard, Compass, Film, Info, Mail, Play, Send, X, ZoomIn, ZoomOut } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
+import { Clapperboard, Compass, Film, Info, Mail, Play, Send, X } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -972,6 +972,9 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     downWx: 0,
     downWy: 0,
   })
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>())
+  const pinchRef = useRef({ active: false, startDist: 0, startZoom: 1.05 })
+  const zoomRef = useRef(1.05)
   const hitBoxesRef = useRef<HitBox[]>([])
   const mailboxHitRef = useRef<MailboxHit | null>(null)
   const hoverMailboxRef = useRef(false)
@@ -987,7 +990,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
 
-  const [zoom, setZoom] = useState(1.05)
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
   const [nearby, setNearby] = useState<PanelSlot | null>(null)
@@ -1332,7 +1334,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
 
       ctx.save()
       ctx.translate(w / 2, h / 2)
-      ctx.scale(zoom, zoom)
+      ctx.scale(zoomRef.current, zoomRef.current)
       ctx.translate(-cameraRef.current.x, -cameraRef.current.y)
 
       // Pixel-textured museum floor tiles matching avatar pixel density
@@ -1499,15 +1501,16 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
 
     raf = requestAnimationFrame(render)
     return () => cancelAnimationFrame(raf)
-  }, [map, nearby?.index, zoom])
+  }, [map, nearby?.index])
 
   function toWorld(ev: ReactPointerEvent<HTMLCanvasElement>) {
     const rect = ev.currentTarget.getBoundingClientRect()
     const sx = ev.clientX - rect.left
     const sy = ev.clientY - rect.top
+    const z = zoomRef.current
     return {
-      wx: (sx - rect.width / 2) / zoom + cameraRef.current.x,
-      wy: (sy - rect.height / 2) / zoom + cameraRef.current.y,
+      wx: (sx - rect.width / 2) / z + cameraRef.current.x,
+      wy: (sy - rect.height / 2) / z + cameraRef.current.y,
     }
   }
 
@@ -1563,10 +1566,36 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   }
 
   function handlePointerDown(ev: ReactPointerEvent<HTMLCanvasElement>) {
-    if (!ev.isPrimary) return
     const rect = ev.currentTarget.getBoundingClientRect()
     const sx = ev.clientX - rect.left
     const sy = ev.clientY - rect.top
+    pointersRef.current.set(ev.pointerId, { x: sx, y: sy })
+
+    try {
+      ev.currentTarget.setPointerCapture(ev.pointerId)
+    } catch {
+      // ignore if capture is unavailable
+    }
+
+    // Two fingers down -> start smooth pinch-to-zoom & cancel joystick/tap
+    if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values())
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+      pinchRef.current = {
+        active: true,
+        startDist: Math.max(10, dist),
+        startZoom: zoomRef.current,
+      }
+      const js = joystickRef.current
+      js.pointerId = -1
+      js.active = false
+      js.vx = 0
+      js.vy = 0
+      js.strength = 0
+      return
+    }
+
+    if (!ev.isPrimary || pinchRef.current.active) return
     const { wx, wy } = toWorld(ev)
     joystickRef.current = {
       pointerId: ev.pointerId,
@@ -1581,19 +1610,27 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       downWx: wx,
       downWy: wy,
     }
-    try {
-      ev.currentTarget.setPointerCapture(ev.pointerId)
-    } catch {
-      // ignore if capture is unavailable
-    }
   }
 
   function handlePointerMove(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    const rect = ev.currentTarget.getBoundingClientRect()
+    const sx = ev.clientX - rect.left
+    const sy = ev.clientY - rect.top
+
+    if (pointersRef.current.has(ev.pointerId)) {
+      pointersRef.current.set(ev.pointerId, { x: sx, y: sy })
+    }
+
+    if (pinchRef.current.active && pointersRef.current.size >= 2) {
+      const pts = Array.from(pointersRef.current.values())
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+      const ratio = dist / pinchRef.current.startDist
+      zoomRef.current = Math.max(0.6, Math.min(1.75, pinchRef.current.startZoom * ratio))
+      return
+    }
+
     const js = joystickRef.current
     if (js.pointerId === ev.pointerId) {
-      const rect = ev.currentTarget.getBoundingClientRect()
-      const sx = ev.clientX - rect.left
-      const sy = ev.clientY - rect.top
       js.currX = sx
       js.currY = sy
       const dx = sx - js.originX
@@ -1634,6 +1671,22 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   }
 
   function handlePointerUp(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    pointersRef.current.delete(ev.pointerId)
+    try {
+      if (ev.currentTarget.hasPointerCapture(ev.pointerId)) {
+        ev.currentTarget.releasePointerCapture(ev.pointerId)
+      }
+    } catch {
+      // ignore
+    }
+
+    if (pinchRef.current.active) {
+      if (pointersRef.current.size === 0) {
+        pinchRef.current.active = false
+      }
+      return
+    }
+
     const js = joystickRef.current
     if (js.pointerId !== ev.pointerId) return
     const wasJoystick = js.active
@@ -1643,19 +1696,16 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     js.vx = 0
     js.vy = 0
     js.strength = 0
-    try {
-      if (ev.currentTarget.hasPointerCapture(ev.pointerId)) {
-        ev.currentTarget.releasePointerCapture(ev.pointerId)
-      }
-    } catch {
-      // ignore
-    }
     if (!wasJoystick) {
       handleTapAt(downWx, downWy)
     }
   }
 
   function handlePointerCancel(ev: ReactPointerEvent<HTMLCanvasElement>) {
+    pointersRef.current.delete(ev.pointerId)
+    if (pointersRef.current.size === 0) {
+      pinchRef.current.active = false
+    }
     const js = joystickRef.current
     if (js.pointerId !== ev.pointerId) return
     js.pointerId = -1
@@ -1663,6 +1713,12 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     js.vx = 0
     js.vy = 0
     js.strength = 0
+  }
+
+  function handleWheel(ev: ReactWheelEvent<HTMLCanvasElement>) {
+    if (mailboxOpen || selected) return
+    const factor = ev.deltaY < 0 ? 1.07 : 0.93
+    zoomRef.current = Math.max(0.6, Math.min(1.75, zoomRef.current * factor))
   }
 
   const wingInfo = WINGS[activeWing]
@@ -1694,6 +1750,7 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onWheel={handleWheel}
       />
 
       <div className="galleryTop">
@@ -1710,25 +1767,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
             <Compass size={16} /> Akış
           </button>
         </div>
-      </div>
-
-      <div className="galleryZoom" aria-label="Yakınlaştırma">
-        <button
-          type="button"
-          aria-label="Yakınlaştır"
-          className="secondary"
-          onClick={() => setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))}
-        >
-          <ZoomIn size={17} />
-        </button>
-        <button
-          type="button"
-          aria-label="Uzaklaştır"
-          className="secondary"
-          onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.15).toFixed(2))))}
-        >
-          <ZoomOut size={17} />
-        </button>
       </div>
 
       <div className="galleryWings">

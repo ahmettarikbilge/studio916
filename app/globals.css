@@ -182,7 +182,7 @@ select.filter{width:auto;font-size:14px}
 .wingBtn.active{border-color:var(--gold);color:var(--gold);background:#161d2be8}
 .wingDot{width:7px;height:7px;border-radius:50%;border:1px solid #ffffff55;flex-shrink:0}
 @media(min-width:600px){.wingBtn{flex:0 0 auto;padding:0 12px;font-size:12px;min-height:34px}}
-.galleryBottom{position:absolute;left:64px;right:14px;bottom:calc(16px + var(--bottom));display:flex;justify-content:center;pointer-events:none;z-index:2}
+.galleryBottom{position:absolute;left:14px;right:14px;bottom:calc(16px + var(--bottom));display:flex;justify-content:center;pointer-events:none;z-index:2}
 .galleryHint{background:#0b101ad9;border:1px solid #ffffff1c;color:#e5e9f0;font-size:13px;font-weight:500;padding:10px 16px;border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:inline-flex;align-items:center;gap:7px;max-width:94%;text-align:center}
 .galleryPrompt{pointer-events:auto;border-radius:999px;padding:0 20px;box-shadow:0 10px 32px #00000080}
 .galleryShade{align-items:center;justify-content:center;padding:16px;background:#03060ecc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
