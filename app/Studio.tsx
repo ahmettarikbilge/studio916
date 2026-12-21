@@ -44,10 +44,10 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
- const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[error,setError]=useState(false)
+ const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false)
  const feed=data.items.length?data.items:examples
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
@@ -76,7 +76,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
     const a=f.findIndex(item=>item.id===params.get('dizi'))
     if(a>=0)index(a)
    })
-   return ()=>{clearTimeout(alarm.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current)}
+   return ()=>{clearTimeout(alarm.current);clearTimeout(audioTimer.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current)}
  },[])
  useEffect(()=>{
   const last=read(s.id,{});setResume(last.ep>=0&&last.ep<s.episodes.length?last.ep:0)
@@ -185,7 +185,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    v.muted=next
    if(v.paused)v.play().catch(()=>{})
   }
-  tell(next?'Sessiz':'Ses açık')
+  setAudioHud(next?'off':'on')
+  clearTimeout(audioTimer.current)
+  audioTimer.current=window.setTimeout(()=>setAudioHud(null),950)
  }
  function toggle(){
   const v=player.current;if(!v)return
@@ -327,8 +329,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
- <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={toggleMute}>{muted?<VolumeX/>:<Volume2/>}</button>
  </div>
+ {audioHud&&<div className="audioHud" aria-hidden="true">{audioHud==='off'?<VolumeX size={28}/>:<Volume2 size={28}/>}</div>}
  <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div>
  <div
   className="scrubWrap"
@@ -351,7 +353,16 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
  {sheet==='Panel'&&<Panel data={data} reload={reload} login={login} logout={logout}/>}
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
- {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p></>}
+ {sheet==='Künye'&&<div className="creditCard">
+  <div className="creditBlock"><span className="creditLabel">Film Adı</span><h2>{s.title}</h2></div>
+  {s.story&&<div className="creditBlock"><span className="creditLabel">Logline</span><p>{s.story}</p></div>}
+  <div className="creditBlock"><span className="creditLabel">Eser Sahipleri</span><p className="creditStrong">{formatCreators(s)}</p></div>
+  <div className="creditGrid">
+   <div className="creditBlock"><span className="creditLabel">Bölüm</span><p className="creditStrong">{s.dept}</p></div>
+   <div className="creditBlock"><span className="creditLabel">Hazırlanma Yılı</span><p className="creditStrong">{s.term||'2026'}</p></div>
+  </div>
+  <div className="creditBlock"><span className="creditLabel">İzlenme</span><p className="creditStrong">{formatViews(views[s.id]??0)}</p></div>
+ </div>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
  {sheet==='Diziler'&&<div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={urlFor(a,0)} alt={a.title}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>}
  </div></div>}
