@@ -44,7 +44,8 @@ header button{min-width:44px}
 .brand b,.on,.rail button[aria-pressed=true],.meta{color:var(--gold)}
 .steps{font-size:13px;font-weight:600;gap:8px}
 .steps span{font-size:12px;font-variant-numeric:tabular-nums;background:#10161e59;border-radius:16px;padding:4px 9px}
-.info{bottom:calc(var(--nav) + 14px);transition:opacity 1s ease}
+.info{bottom:calc(var(--nav) + 14px);right:auto;max-width:56%;transition:opacity 1s ease}
+.creators{position:absolute;right:var(--gutter);bottom:calc(var(--nav) + 16px);max-width:40%;text-align:right;font-size:13px;font-weight:600;line-height:1.3;color:#f5ede0;text-shadow:0 2px 9px #03061499;transition:opacity 1s ease;pointer-events:none}
 .meta{font-weight:750;letter-spacing:1.6px;text-transform:uppercase;font-size:12px;margin-bottom:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 h1{font:bold clamp(37px,5.8vh,52px)/1.08 Georgia,serif;letter-spacing:-1.7px;margin:0 0 9px}
 .synopsis,h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

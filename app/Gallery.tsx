@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Compass, CornerDownRight, Film, Heart, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Compass, CornerDownRight, Film, Heart, Info, Mail, Maximize2, Minimize2, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -2150,7 +2150,9 @@ function drawPaintingOnWall(
 }
 
 export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
+  const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const map = useMemo(() => buildMuseumMap(shows), [shows])
 
   const playerRef = useRef({
@@ -3448,8 +3450,63 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
       minute: "2-digit",
     }).format(new Date(ts))
 
+  useEffect(() => {
+    const syncFs = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null }
+      setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement))
+    }
+    document.addEventListener("fullscreenchange", syncFs)
+    document.addEventListener("webkitfullscreenchange", syncFs)
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFs)
+      document.removeEventListener("webkitfullscreenchange", syncFs)
+    }
+  }, [])
+
+  function toggleFullscreen() {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null
+      webkitExitFullscreen?: () => Promise<void> | void
+    }
+    const el = (stageRef.current ?? document.documentElement) as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void
+    }
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) void doc.exitFullscreen().catch(() => {})
+      else if (doc.webkitExitFullscreen) void doc.webkitExitFullscreen()
+    } else {
+      if (el.requestFullscreen) void el.requestFullscreen().catch(() => {})
+      else if (el.webkitRequestFullscreen) void el.webkitRequestFullscreen()
+    }
+  }
+
+  useEffect(() => {
+    if (!selected?.show || reelPaused) return
+    let sentinel: WakeLockSentinel | null = null
+    let active = true
+    const acquire = async () => {
+      try {
+        if (active && "wakeLock" in navigator && document.visibilityState === "visible") {
+          sentinel = await navigator.wakeLock.request("screen")
+        }
+      } catch {
+        // ignore unsupported wake lock
+      }
+    }
+    const onVis = () => {
+      if (document.visibilityState === "visible") void acquire()
+    }
+    void acquire()
+    document.addEventListener("visibilitychange", onVis)
+    return () => {
+      active = false
+      document.removeEventListener("visibilitychange", onVis)
+      sentinel?.release().catch(() => {})
+    }
+  }, [selected?.show?.id, reelPaused])
+
   return (
-    <div className="galleryStage">
+    <div className="galleryStage" ref={stageRef}>
       <canvas
         ref={canvasRef}
         className="galleryCanvas"
@@ -3471,6 +3528,16 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           </span>
         </div>
         <div className="galleryControls">
+          <button
+            type="button"
+            className="secondary"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? "Tam ekrandan çık" : "Tam ekran"}
+            title={isFullscreen ? "Tam ekrandan çık" : "Tam ekran"}
+            style={{ minWidth: 40, padding: "0 10px" }}
+          >
+            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
           <button type="button" className="primary" onClick={onExit}>
             <Compass size={16} /> Akış
           </button>

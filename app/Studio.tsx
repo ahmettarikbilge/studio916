@@ -17,6 +17,10 @@ type LeavingSlide={key:string;poster:string;title:string;meta:string;story:strin
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
 function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,JSON.stringify(value))}catch{}}
 const time=(t:number)=> Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+function formatCreators(s:Show){
+ if(s.members&&s.members.length)return s.members.map(m=>m.last&&m.last!=='-'?m.first+' '+m.last:m.first).join(' & ')
+ return s.crew.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join(' & ')
+}
 function Brand(){return <span className="brand">STUDIO <b>916</b></span>}
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
@@ -25,7 +29,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>())
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false)
  const feed=data.items.length?data.items:examples
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
@@ -45,7 +49,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  function formatViews(n:number){if(n>=1000000)return (n/1000000).toFixed(1).replace(/\.0$/,'')+'M';if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,'')+'B';return String(n)}
  useEffect(()=>{
-   like(read('likes',[]));mute(read('muted',false));void loadViews()
+   like(read('likes',[]));void loadViews()
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
@@ -74,6 +78,36 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   }
  },[sheet,ep,s.id,mode,muted])
  useEffect(()=>{
+  const unlockAudio=()=>{
+   const v=player.current
+   if(!v||userMutedRef.current||muted)return
+   if(v.muted){v.muted=false;v.play().catch(()=>{})}
+  }
+  window.addEventListener('pointerdown',unlockAudio,{passive:true})
+  window.addEventListener('keydown',unlockAudio)
+  return()=>{window.removeEventListener('pointerdown',unlockAudio);window.removeEventListener('keydown',unlockAudio)}
+ },[muted])
+ useEffect(()=>{
+  if(mode!=='feed'||sheet||paused)return
+  let sentinel:WakeLockSentinel|null=null
+  let active=true
+  const acquire=async()=>{
+   try{
+    if(active&&'wakeLock' in navigator&&document.visibilityState==='visible'){
+     sentinel=await navigator.wakeLock.request('screen')
+    }
+   }catch{}
+  }
+  const onVis=()=>{if(document.visibilityState==='visible')void acquire()}
+  void acquire()
+  document.addEventListener('visibilitychange',onVis)
+  return()=>{
+   active=false
+   document.removeEventListener('visibilitychange',onVis)
+   sentinel?.release().catch(()=>{})
+  }
+ },[mode,sheet,paused,s.id])
+ useEffect(()=>{
   if(paused||!chrome||sheet||mode==='gallery')return
   const id=setTimeout(()=>show(false),2800);return()=>clearTimeout(id)
  },[paused,chrome,sheet,mode,s.id,ep])
@@ -85,8 +119,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
     key:s.id+'-'+ep+'-'+Date.now(),
     poster,
     title:playing?s.episodes[ep]:s.title,
-    meta:playing?s.title+' · '+(ep+1)+'. bölüm':s.genre+'  ·  '+s.episodes.length+' bölüm',
-    story:playing?'':s.story,
+    meta:'',
+    story:formatCreators(s),
     dept:playing?'':s.dept,
     dir:d,
     startY:startOffset
@@ -208,12 +242,12 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {peekShow&&<section className="screen peek" style={{transform:`translate3d(0,calc(${dragY<0?'100%':'-100%'} + ${dragY}px),0)`}} aria-hidden="true">
  <img className="film" src={urlFor(peekShow,0)} alt=""/>
  <div className="gradient"/>
- <div className="overlay"><div className="info"><div className="meta">{peekShow.genre}  ·  {peekShow.episodes.length} bölüm</div><h1>{peekShow.title}</h1><p className="synopsis">{peekShow.story}</p><small>{peekShow.dept}</small></div></div>
+ <div className="overlay"><div className="info"><h1>{peekShow.title}</h1><small>{peekShow.dept}</small></div><div className="creators">{formatCreators(peekShow)}</div></div>
  </section>}
  {leaving&&<section key={leaving.key} className={'screen leaving '+(leaving.dir<0?'down':'up')} style={{['--start-y' as string]:leaving.startY+'px'}} aria-hidden="true">
  <img className="film" src={leaving.poster} alt=""/>
  <div className="gradient"/>
- <div className="overlay"><div className="info"><div className="meta">{leaving.meta}</div><h1>{leaving.title}</h1>{leaving.story&&<><p className="synopsis">{leaving.story}</p><small>{leaving.dept}</small></>}</div></div>
+ <div className="overlay"><div className="info"><h1>{leaving.title}</h1>{leaving.dept&&<small>{leaving.dept}</small>}</div>{leaving.story&&<div className="creators">{leaving.story}</div>}</div>
  </section>}
  <section className={'screen '+(playing?'playing ':'')+(leaving?(direction<0?'enterDown':'enterUp'):'')+(dragY!==0?' dragging':'')} key={s.id+'-'+ep}
  style={dragY!==0?{transform:`translate3d(0,${dragY}px,0)`}:enterFrom!=null?{['--start-y' as string]:enterFrom+'px'}:undefined}
@@ -238,14 +272,13 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
- <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{mute(!muted);remember('muted',!muted)}}>{muted?<VolumeX/>:<Volume2/>}</button>
+ <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{const next=!muted;userMutedRef.current=next;mute(next)}}>{muted?<VolumeX/>:<Volume2/>}</button>
  </div>
  <div className={'info '+(!showText?'fadeOut':'')}>
- <div className="meta">{s.genre}</div>
  <h1>{s.title}</h1>
- <p className="synopsis">{s.story}</p>
- <small>{s.crew} · {s.dept}</small>
- </div></div></section>
+ <small>{s.dept}</small>
+ </div>
+ <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
  {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
