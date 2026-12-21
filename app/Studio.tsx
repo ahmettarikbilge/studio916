@@ -12,7 +12,7 @@ const examples:Show[]=stories.map((row,i)=>{
  return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 916 · Örnek yapım',term:'Tanıtım seçkisi'}
 })
 const empty:Data={admin:false,items:[],mine:[],account:''}
-const navigation=[['Keşfet',Compass],['Sergi',Landmark],['Diziler',Clapperboard],['Panel',UserRound]] as const
+const navigation=[['Keşfet',Compass],['Diziler',Clapperboard],['Sergi',Landmark],['Panel',UserRound]] as const
 type LeavingSlide={key:string;poster:string;title:string;meta:string;story:string;dept:string;dir:number;startY:number}
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
 function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,JSON.stringify(value))}catch{}}
