@@ -55,7 +55,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef('')
  const galleryShows=data.items.length?data.items:examples
  const feed=shuffledFeed.length?shuffledFeed:galleryShows
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
@@ -106,29 +106,55 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   const last=read(s.id,{});setResume(last.ep>=0&&last.ep<s.episodes.length?last.ep:0)
   seek(0);length(0);pause(false);show(true)
  },[s.id,ep])
+ function playVideo(v:HTMLVideoElement,wantMuted:boolean){
+  v.muted=wantMuted
+  v.play().then(()=>{
+   if(v===player.current&&!wantMuted)mute(false)
+  }).catch((err:unknown)=>{
+   if(v!==player.current)return
+   const name=(err as {name?:string})?.name||''
+   // Ignore AbortError caused by rapid swiping / src switch — NEVER mute on AbortError!
+   if(name==='AbortError')return
+   if(!wantMuted){
+    // Browser blocked unmuted autoplay on initial cold load; sync muted state so 1 tap unlocks cleanly
+    v.muted=true
+    mute(true)
+    v.play().catch(()=>{if(v===player.current)pause(true)})
+   }else{
+    pause(true)
+   }
+  })
+ }
  useEffect(()=>{
   const v=player.current;if(!v)return
-  if(sheet||mode==='gallery')v.pause()
-  else {
-   v.muted=muted
-   v.play().catch(()=>{
-    if(v===player.current){
-     v.muted=true
-     v.play().catch(()=>{if(v===player.current)pause(true)})
-    }
-   })
+  if(sheet||mode==='gallery'){v.pause();return}
+  // If go() already started this exact src synchronously inside the swipe gesture, don't double-call play()!
+  if(handledSrcRef.current===src&&!v.paused){
+   v.muted=userMutedRef.current
+   return
   }
- },[sheet,ep,s.id,mode,muted])
+  handledSrcRef.current=src
+  playVideo(v,userMutedRef.current)
+ },[sheet,ep,s.id,mode,src])
  useEffect(()=>{
   const unlockAudio=()=>{
    const v=player.current
-   if(!v||userMutedRef.current||muted)return
-   if(v.muted){v.muted=false;v.play().catch(()=>{})}
+   if(!v||userMutedRef.current)return
+   if(v.muted){
+    v.muted=false
+    mute(false)
+    if(v.paused)v.play().catch(()=>{})
+   }
   }
+  window.addEventListener('touchstart',unlockAudio,{passive:true})
   window.addEventListener('pointerdown',unlockAudio,{passive:true})
   window.addEventListener('keydown',unlockAudio)
-  return()=>{window.removeEventListener('pointerdown',unlockAudio);window.removeEventListener('keydown',unlockAudio)}
- },[muted])
+  return()=>{
+   window.removeEventListener('touchstart',unlockAudio)
+   window.removeEventListener('pointerdown',unlockAudio)
+   window.removeEventListener('keydown',unlockAudio)
+  }
+ },[])
  useEffect(()=>{
   if(mode!=='feed'||sheet||paused)return
   let sentinel:WakeLockSentinel|null=null
@@ -181,18 +207,12 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   const v=player.current
   if(v&&mode==='feed'){
    const nextSrc=urlFor(nextShow,nextActive+1)
+   handledSrcRef.current=nextSrc
    if(v.getAttribute('src')!==nextSrc){
     v.poster=urlFor(nextShow,0)
     v.src=nextSrc
-    v.load()
    }
-   v.muted=userMutedRef.current||muted
-   v.play().catch(()=>{
-    if(v===player.current){
-     v.muted=true
-     v.play().catch(()=>{if(v===player.current)pause(true)})
-    }
-   })
+   playVideo(v,userMutedRef.current)
   }
  }
  function move(d:number,startOffset=0){
@@ -201,10 +221,10 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   else go(idx,ep+d,d,true,startOffset)
  }
  function toggleMute(){
-  const next=!muted
+  const v=player.current
+  const next=v?!v.muted:!muted
   userMutedRef.current=next
   mute(next)
-  const v=player.current
   if(v){
    v.muted=next
    if(v.paused)v.play().catch(()=>{})
