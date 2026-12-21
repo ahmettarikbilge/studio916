@@ -21,6 +21,14 @@ function formatCreators(s:Show){
  if(s.members&&s.members.length)return s.members.map(m=>m.last&&m.last!=='-'?m.first+' '+m.last:m.first).join(' & ')
  return s.crew.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join(' & ')
 }
+function shuffleShows(list:Show[]){
+ const a=[...list]
+ for(let i=a.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  const tmp=a[i];a[i]=a[j];a[j]=tmp
+ }
+ return a
+}
 function Brand(){
  const [compact,setCompact]=useState(false)
  useEffect(()=>{
@@ -42,19 +50,36 @@ function Brand(){
 }
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
- const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
+ const [data,setData]=useState(empty),[shuffledFeed,setShuffledFeed]=useState<Show[]>([]),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
  const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
  const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false)
- const feed=data.items.length?data.items:examples
+ const galleryShows=data.items.length?data.items:examples
+ const feed=shuffledFeed.length?shuffledFeed:galleryShows
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
  const isLiked=likes.includes(s.id)
  function tell(m:string){notify(m);clearTimeout(alarm.current);alarm.current=window.setTimeout(()=>notify(''),2200)}
- async function load(){try{const v:Data=await api();setData(v);setError(false);return v}catch{setError(true);return empty}}
- async function reload(){await load();index(0);episode(-1)}
+ async function load(reshuffle=false){
+  try{
+   const v:Data=await api()
+   setData(v)
+   setError(false)
+   const base=v.items.length?v.items:examples
+   let nextFeed=shuffledFeed
+   if(reshuffle||shuffledFeed.length!==base.length){
+    nextFeed=shuffleShows(base)
+    setShuffledFeed(nextFeed)
+   }
+   return {v,nextFeed}
+  }catch{
+   setError(true)
+   return {v:empty,nextFeed:examples}
+  }
+ }
+ async function reload(){await load(true);index(0);episode(-1)}
  async function loadViews(){try{const r=await fetch('/api/views',{cache:'no-store'});if(r.ok){const j=await r.json() as {views?:Record<string,number>};if(j.views)setViews(j.views)}}catch{}}
  async function recordView(id:string){
   if(!id||viewedRef.current.has(id))return
@@ -71,9 +96,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
-   load().then(v=>{
-    const f=v.items.length?v.items:examples
-    const a=f.findIndex(item=>item.id===params.get('dizi'))
+   load(true).then(({nextFeed})=>{
+    const a=nextFeed.findIndex(item=>item.id===params.get('dizi'))
     if(a>=0)index(a)
    })
    return ()=>{clearTimeout(alarm.current);clearTimeout(audioTimer.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current)}
@@ -295,7 +319,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const visible=feed.filter(a=>(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
  const showText=chrome||paused||dragY!==0
  const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
- return mode==='gallery'?<Gallery shows={feed} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
+ return mode==='gallery'?<Gallery shows={galleryShows} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
