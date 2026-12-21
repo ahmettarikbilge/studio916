@@ -113,6 +113,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  },[paused,chrome,sheet,mode,s.id,ep])
  function go(n:number,e=-1,d=1,animate=false,startOffset=0){
   const j=(n+feed.length)%feed.length
+  const nextShow=feed[j]||feed[0]
+  const nextActive=e>=0&&e<nextShow.episodes.length?e:0
   if(animate&&(j!==idx||e!==ep)){
    clearTimeout(leaveTimer.current)
    setLeaving({
@@ -121,7 +123,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
     title:playing?s.episodes[ep]:s.title,
     meta:'',
     story:formatCreators(s),
-    dept:playing?'':s.dept,
+    dept:'',
     dir:d,
     startY:startOffset
    })
@@ -132,7 +134,24 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   }
   setDragY(0)
   dir(d);index(j);episode(e);open('');notify('')
-  history.replaceState(null,'','/?dizi='+feed[j].id)
+  history.replaceState(null,'','/?dizi='+nextShow.id)
+  // Synchronously switch source & play on the persistent <video> inside the user gesture so mobile keeps sound unlocked!
+  const v=player.current
+  if(v&&mode==='feed'){
+   const nextSrc=urlFor(nextShow,nextActive+1)
+   if(v.getAttribute('src')!==nextSrc){
+    v.poster=urlFor(nextShow,0)
+    v.src=nextSrc
+    v.load()
+   }
+   v.muted=userMutedRef.current||muted
+   v.play().catch(()=>{
+    if(v===player.current){
+     v.muted=true
+     v.play().catch(()=>{if(v===player.current)pause(true)})
+    }
+   })
+  }
  }
  function move(d:number,startOffset=0){
   if(!playing){if(feed.length===1){open('Bölümler');setDragY(0);return}go(idx+d,-1,d,true,startOffset)}
@@ -242,14 +261,14 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {peekShow&&<section className="screen peek" style={{transform:`translate3d(0,calc(${dragY<0?'100%':'-100%'} + ${dragY}px),0)`}} aria-hidden="true">
  <img className="film" src={urlFor(peekShow,0)} alt=""/>
  <div className="gradient"/>
- <div className="overlay"><div className="info"><h1>{peekShow.title}</h1><small>{peekShow.dept}</small></div><div className="creators">{formatCreators(peekShow)}</div></div>
+ <div className="overlay"><header><Brand/><div className="headerTitle">{peekShow.title}</div></header><div className="creators">{formatCreators(peekShow)}</div></div>
  </section>}
  {leaving&&<section key={leaving.key} className={'screen leaving '+(leaving.dir<0?'down':'up')} style={{['--start-y' as string]:leaving.startY+'px'}} aria-hidden="true">
  <img className="film" src={leaving.poster} alt=""/>
  <div className="gradient"/>
- <div className="overlay"><div className="info"><h1>{leaving.title}</h1>{leaving.dept&&<small>{leaving.dept}</small>}</div>{leaving.story&&<div className="creators">{leaving.story}</div>}</div>
+ <div className="overlay"><header><Brand/><div className="headerTitle">{leaving.title}</div></header>{leaving.story&&<div className="creators">{leaving.story}</div>}</div>
  </section>}
- <section className={'screen '+(playing?'playing ':'')+(leaving?(direction<0?'enterDown':'enterUp'):'')+(dragY!==0?' dragging':'')} key={s.id+'-'+ep}
+ <section className={'screen '+(playing?'playing ':'')+(leaving?(direction<0?'enterDown':'enterUp'):'')+(dragY!==0?' dragging':'')}
  style={dragY!==0?{transform:`translate3d(0,${dragY}px,0)`}:enterFrom!=null?{['--start-y' as string]:enterFrom+'px'}:undefined}
  onPointerDown={swipeStart}
  onPointerMove={swipeMove}
@@ -266,17 +285,19 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {paused&&<button className="bigplay" onClick={toggle} aria-label="Devam et"><Play fill="currentColor"/></button>}
  <div className="overlay">
  <header><Brand/>
- <div className="steps">{demo?'Örnek seçki':'Keşfet'} <span>{(idx%feed.length)+1} / {feed.length}</span></div>
+ <div className="headerTitle">{s.title}</div>
  </header>
  <div className="rail">
  <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
- <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{const next=!muted;userMutedRef.current=next;mute(next)}}>{muted?<VolumeX/>:<Volume2/>}</button>
- </div>
- <div className={'info '+(!showText?'fadeOut':'')}>
- <h1>{s.title}</h1>
- <small>{s.dept}</small>
+ <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{
+  const next=!muted
+  userMutedRef.current=next
+  mute(next)
+  const v=player.current
+  if(v){v.muted=next;if(!next)v.play().catch(()=>{})}
+ }}>{muted?<VolumeX/>:<Volume2/>}</button>
  </div>
  <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
