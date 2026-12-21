@@ -2153,7 +2153,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const [brandCompact, setBrandCompact] = useState(false)
   const map = useMemo(() => buildMuseumMap(shows), [shows])
 
   const playerRef = useRef({
@@ -3452,21 +3451,6 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
     }).format(new Date(ts))
 
   useEffect(() => {
-    let timer = 0
-    let cur = false
-    const schedule = (delay: number) => {
-      timer = window.setTimeout(() => {
-        cur = !cur
-        setBrandCompact(cur)
-        const nextDelay = cur ? 7500 + Math.random() * 8000 : 2600 + Math.random() * 2800
-        schedule(nextDelay)
-      }, delay)
-    }
-    schedule(2400 + Math.random() * 1400)
-    return () => clearTimeout(timer)
-  }, [])
-
-  useEffect(() => {
     const syncFs = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null }
       setIsFullscreen(Boolean(doc.fullscreenElement || doc.webkitFullscreenElement))
@@ -3536,9 +3520,8 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
 
       <div className="galleryTop">
         <div className="galleryBrand">
-          <span className={brandCompact ? "brand compact" : "brand"} aria-label="STUDIO 916">
+          <span className="brand" aria-label="S916">
             <span>S</span>
-            <span className="brandMid">TUDIO&nbsp;</span>
             <b>916</b>
           </span>
           <span className="galleryWingTag" style={{ borderColor: wingInfo.accent }}>
