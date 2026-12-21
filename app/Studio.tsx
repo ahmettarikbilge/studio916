@@ -331,8 +331,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
  </div>
  {audioHud&&<div className="audioHud" aria-hidden="true">{audioHud==='off'?<VolumeX size={28}/>:<Volume2 size={28}/>}</div>}
- <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div>
- <div
+ <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
+ {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
+ {!sheet&&<div
   className="scrubWrap"
   role="slider"
   aria-label="Video ilerleme çubuğu"
@@ -346,8 +347,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   <div className="scrubTrack">
    <div className="scrubFill" style={{width:(duration>0?Math.min(100,(elapsed/duration)*100):0)+'%'}}><span className="scrubThumb"/></div>
   </div>
- </div></div></section>
- {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
+ </div>}
  {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
