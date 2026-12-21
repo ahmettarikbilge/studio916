@@ -3,7 +3,7 @@ import {useState,useRef,useEffect,type PointerEvent} from 'react'
 import {Heart,Play,ListVideo,Clapperboard,UserRound,Compass,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
 import {Gallery} from './Gallery'
-import {InstallApp,usePwaInit} from './InstallApp'
+import {usePwaInit} from './InstallApp'
 import {api} from './api-client'
 import {departments,urlFor,type Show,type Data} from './model'
 import stories from './stories.json'
@@ -21,7 +21,25 @@ function formatCreators(s:Show){
  if(s.members&&s.members.length)return s.members.map(m=>m.last&&m.last!=='-'?m.first+' '+m.last:m.first).join(' & ')
  return s.crew.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join(' & ')
 }
-function Brand(){return <span className="brand" aria-label="STUDIO 916"><span>S</span><span className="brandMid">TUDIO&nbsp;</span><b>916</b></span>}
+function Brand(){
+ const [compact,setCompact]=useState(false)
+ useEffect(()=>{
+  let timer=0
+  let cur=false
+  const schedule=(delay:number)=>{
+   timer=window.setTimeout(()=>{
+    cur=!cur
+    setCompact(cur)
+    // Stay much longer in S916 (7.5–15.5s), briefer & irregular in STUDIO 916 (2.6–5.4s)
+    const nextDelay=cur?7500+Math.random()*8000:2600+Math.random()*2800
+    schedule(nextDelay)
+   },delay)
+  }
+  schedule(2400+Math.random()*1400)
+  return()=>clearTimeout(timer)
+ },[])
+ return <span className={'brand'+(compact?' compact':'')} aria-label="STUDIO 916"><span>S</span><span className="brandMid">TUDIO&nbsp;</span><b>916</b></span>
+}
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
@@ -281,12 +299,10 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <div className="shell">
  {peekShow&&<section className="screen peek" style={{transform:`translate3d(0,calc(${dragY<0?'100%':'-100%'} + ${dragY}px),0)`}} aria-hidden="true">
  <img className="film" src={urlFor(peekShow,0)} alt=""/>
- <div className="gradient"/>
  <div className="overlay"><header><Brand/><div className="headerTitle">{peekShow.title}</div></header><div className="creators">{formatCreators(peekShow)}</div></div>
  </section>}
  {leaving&&<section key={leaving.key} className={'screen leaving '+(leaving.dir<0?'down':'up')} style={{['--start-y' as string]:leaving.startY+'px'}} aria-hidden="true">
  <img className="film" src={leaving.poster} alt=""/>
- <div className="gradient"/>
  <div className="overlay"><header><Brand/><div className="headerTitle">{leaving.title}</div></header>{leaving.story&&<div className="creators">{leaving.story}</div>}</div>
  </section>}
  <section className={'screen '+(playing?'playing ':'')+(leaving?(direction<0?'enterDown':'enterUp'):'')+(dragY!==0?' dragging':'')}
@@ -301,7 +317,6 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration)}}
  onTimeUpdate={ev=>{seek(ev.currentTarget.currentTime)}}
  onPlay={()=>{pause(false);void recordView(s.id)}} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer eserleri deneyin.')}/>
- <div className={'gradient '+(!showText?'fadeOut':'')}/>
  <button className="surface" aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={press}/>
  {paused&&<button className="bigplay" onClick={toggle} aria-label="Oynat"><Play fill="currentColor"/></button>}
  <div className="overlay">
@@ -327,21 +342,18 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   onClick={ev=>ev.stopPropagation()}
  >
   <div className="scrubTrack">
-   <div className="scrubFill" style={{width:(duration>0?Math.min(100,(elapsed/duration)*100):0)+'%'}}/>
+   <div className="scrubFill" style={{width:(duration>0?Math.min(100,(elapsed/duration)*100):0)+'%'}}><span className="scrubThumb"/></div>
   </div>
  </div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
  {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
- {sheet==='Panel'&&<><InstallApp/><Panel data={data} reload={reload} login={login} logout={logout}/></>}
+ {sheet==='Panel'&&<Panel data={data} reload={reload} login={login} logout={logout}/>}
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
  {sheet==='Künye'&&<><div className="meta">{s.genre} · {s.term}</div><h2>{s.title}</h2><p>{s.story}</p><h3>{s.dept}</h3><p>{s.crew}</p></>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
- {sheet==='Diziler'&&<>
- <InstallApp/>
- <div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={urlFor(a,0)} alt={a.title}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>
- </>}
+ {sheet==='Diziler'&&<div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={urlFor(a,0)} alt={a.title}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>}
  </div></div>}
  {tip&&<div className="toast" role="status">{tip}</div>}
  </div>

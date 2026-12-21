@@ -38,21 +38,23 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}
 .fadeOut{opacity:0!important}
 header,nav,.row,.actions,.drawerTop,.meter,.steps{display:flex;align-items:center;justify-content:space-between;gap:10px}
 header,.info{position:absolute;left:var(--gutter);right:var(--gutter)}
-header{top:calc(12px + var(--top));height:48px;text-shadow:0 2px 12px #10142670}
+header{top:calc(12px + var(--top));height:48px}
 header button{min-width:44px}
 .brand{display:inline-flex;align-items:baseline;justify-content:flex-start;font-weight:850;letter-spacing:-.65px;font-size:18px;white-space:nowrap}
-.brandMid{display:inline-block;overflow:hidden;vertical-align:bottom;max-width:74px;opacity:1;animation:brandAccordion 7s cubic-bezier(.45,0,.25,1) infinite}
-@keyframes brandAccordion{0%,28%{max-width:74px;opacity:1}38%,66%{max-width:0;opacity:0}76%,100%{max-width:74px;opacity:1}}
+.brandMid{display:inline-block;overflow:hidden;vertical-align:bottom;max-width:74px;opacity:1;transition:max-width .95s cubic-bezier(.45,0,.2,1),opacity .7s ease}
+.brand.compact .brandMid{max-width:0;opacity:0}
 .brand b,.on,.rail button[aria-pressed=true],.meta{color:var(--gold)}
 .steps{font-size:13px;font-weight:600;gap:8px}
 .steps span{font-size:12px;font-variant-numeric:tabular-nums;background:#10161e59;border-radius:16px;padding:4px 9px}
-.headerTitle{font-size:14px;font-weight:700;color:#fffaf5;text-align:right;max-width:60%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 2px 12px #03061499}
+.headerTitle{font-size:14px;font-weight:700;color:#fffaf5;text-align:right;max-width:60%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .info{bottom:calc(var(--nav) + 14px);right:auto;max-width:56%;transition:opacity 1s ease}
-.creators{position:absolute;left:var(--gutter);right:auto;bottom:calc(var(--nav) + 18px);max-width:calc(100% - 88px);text-align:left;font-size:13px;font-weight:600;line-height:1.3;color:#f5ede0;text-shadow:0 2px 9px #030614b3;transition:opacity 1s ease;pointer-events:none}
-.scrubWrap{position:absolute;left:0;right:0;bottom:var(--nav);height:26px;display:flex;align-items:flex-end;pointer-events:auto;cursor:pointer;touch-action:none;z-index:3}
-.scrubTrack{width:100%;height:2.5px;background:#ffffff33;overflow:hidden;transition:height .15s ease}
-.scrubWrap:hover .scrubTrack,.scrubWrap:active .scrubTrack{height:5px}
-.scrubFill{height:100%;background:var(--gold);will-change:width}
+.creators{position:absolute;left:var(--gutter);right:auto;bottom:calc(var(--nav) + 20px);max-width:calc(100% - 88px);text-align:left;font-size:13px;font-weight:600;line-height:1.3;color:#f5ede0;transition:opacity 1s ease;pointer-events:none}
+.scrubWrap{position:absolute;left:0;right:0;bottom:calc(var(--nav) - 1px);height:28px;display:flex;align-items:flex-end;padding-bottom:4px;pointer-events:auto;cursor:pointer;touch-action:none;z-index:3}
+.scrubTrack{position:relative;width:100%;height:2.5px;background:#ffffff38;transition:height .15s ease}
+.scrubWrap:hover .scrubTrack,.scrubWrap:active .scrubTrack{height:4px}
+.scrubFill{position:relative;height:100%;background:var(--gold);will-change:width}
+.scrubThumb{position:absolute;right:-5px;top:50%;width:10px;height:10px;border-radius:50%;background:var(--gold);transform:translateY(-50%);transition:transform .15s ease}
+.scrubWrap:hover .scrubThumb,.scrubWrap:active .scrubThumb{transform:translateY(-50%) scale(1.3)}
 .meta{font-weight:750;letter-spacing:1.6px;text-transform:uppercase;font-size:12px;margin-bottom:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 h1{font:bold clamp(37px,5.8vh,52px)/1.08 Georgia,serif;letter-spacing:-1.7px;margin:0 0 9px}
 .synopsis,h1{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
