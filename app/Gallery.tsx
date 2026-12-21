@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Compass, CornerDownRight, Film, Heart, Info, Mail, Maximize2, Minimize2, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Compass, CornerDownRight, Film, Heart, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -3546,37 +3546,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
           </span>
         </div>
         <div className="galleryControls">
-          <button
-            type="button"
-            className="secondary"
-            onClick={toggleFullscreen}
-            aria-label={isFullscreen ? "Tam ekrandan çık" : "Tam ekran"}
-            title={isFullscreen ? "Tam ekrandan çık" : "Tam ekran"}
-            style={{ minWidth: 40, padding: "0 10px" }}
-          >
-            {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          </button>
           <button type="button" className="primary" onClick={onExit}>
             <Compass size={16} /> Akış
           </button>
         </div>
-      </div>
-
-      <div className="galleryWings">
-        {(["atrium", "medya", "halkla", "gorsel"] as WingId[]).map((id) => {
-          const w = WINGS[id]
-          return (
-            <button
-              key={id}
-              type="button"
-              className={activeWing === id ? "wingBtn active" : "wingBtn"}
-              onClick={() => walkTo(w.waypoint.col, w.waypoint.row, null)}
-            >
-              <span className="wingDot" style={{ background: w.wallFront }} />
-              {w.short}
-            </button>
-          )
-        })}
       </div>
 
       {(nearMailbox || nearby) && (
