@@ -3520,8 +3520,10 @@ export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
 
       <div className="galleryTop">
         <div className="galleryBrand">
-          <span className="brand">
-            STUDIO <b>916</b>
+          <span className="brand" aria-label="STUDIO 916">
+            <span>S</span>
+            <span className="brandMid">TUDIO&nbsp;</span>
+            <b>916</b>
           </span>
           <span className="galleryWingTag" style={{ borderColor: wingInfo.accent }}>
             <TicaretEmblemIcon size={14} /> {wingInfo.label}

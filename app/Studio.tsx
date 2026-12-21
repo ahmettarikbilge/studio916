@@ -21,7 +21,7 @@ function formatCreators(s:Show){
  if(s.members&&s.members.length)return s.members.map(m=>m.last&&m.last!=='-'?m.first+' '+m.last:m.first).join(' & ')
  return s.crew.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join(' & ')
 }
-function Brand(){return <span className="brand">STUDIO <b>916</b></span>}
+function Brand(){return <span className="brand" aria-label="STUDIO 916"><span>S</span><span className="brandMid">TUDIO&nbsp;</span><b>916</b></span>}
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
@@ -158,9 +158,30 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   else if(ep+d<0||ep+d>=s.episodes.length)go(idx,-1,d,true,startOffset)
   else go(idx,ep+d,d,true,startOffset)
  }
+ function toggleMute(){
+  const next=!muted
+  userMutedRef.current=next
+  mute(next)
+  const v=player.current
+  if(v){
+   v.muted=next
+   if(v.paused)v.play().catch(()=>{})
+  }
+  tell(next?'Sessiz':'Ses açık')
+ }
  function toggle(){
   const v=player.current;if(!v)return
-  show(true);if(v.paused)v.play().catch(()=>tell('Videoyu başlatmak için tekrar dokunun.'));else v.pause()
+  show(true)
+  if(v.paused){v.muted=userMutedRef.current||muted;v.play().catch(()=>{})}
+  else toggleMute()
+ }
+ function scrubAt(ev:PointerEvent<HTMLDivElement>){
+  const v=player.current
+  if(!v||!duration)return
+  const rect=ev.currentTarget.getBoundingClientRect()
+  const ratio=Math.max(0,Math.min(1,(ev.clientX-rect.left)/Math.max(1,rect.width)))
+  v.currentTime=ratio*duration
+  seek(ratio*duration)
  }
  useEffect(()=>{
   function key(ev:KeyboardEvent){
@@ -187,7 +208,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   else{await navigator.clipboard.writeText(url);tell('Bağlantı kopyalandı')}}catch(err){if((err as Error).name!=='AbortError')open('Paylaş')}
  }
  function swipeStart(ev:PointerEvent<HTMLElement>){
-  if(!ev.isPrimary||(ev.target as Element).closest('input'))return
+  if(!ev.isPrimary||(ev.target as Element).closest('input,.scrubWrap'))return
   drag.current=[ev.clientX,ev.clientY,performance.now(),0]
   dragVel.current=0
   dragging.current=true
@@ -212,7 +233,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   setDragY(y)
  }
  function swipe(ev:PointerEvent<HTMLElement>){
-  if(!ev.isPrimary||(ev.target as Element).closest('input'))return
+  if(!ev.isPrimary||(ev.target as Element).closest('input,.scrubWrap'))return
   const wasDragging=dragging.current,wasSwiping=swiping.current
   dragging.current=false
   swiping.current=false
@@ -281,8 +302,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  onTimeUpdate={ev=>{seek(ev.currentTarget.currentTime)}}
  onPlay={()=>{pause(false);void recordView(s.id)}} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer eserleri deneyin.')}/>
  <div className={'gradient '+(!showText?'fadeOut':'')}/>
- <button className="surface" aria-label={paused?'Oynat':'Duraklat'} onClick={press}/>
- {paused&&<button className="bigplay" onClick={toggle} aria-label="Devam et"><Play fill="currentColor"/></button>}
+ <button className="surface" aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={press}/>
+ {paused&&<button className="bigplay" onClick={toggle} aria-label="Oynat"><Play fill="currentColor"/></button>}
  <div className="overlay">
  <header><Brand/>
  <div className="headerTitle">{s.title}</div>
@@ -291,15 +312,24 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
- <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={()=>{
-  const next=!muted
-  userMutedRef.current=next
-  mute(next)
-  const v=player.current
-  if(v){v.muted=next;if(!next)v.play().catch(()=>{})}
- }}>{muted?<VolumeX/>:<Volume2/>}</button>
+ <button aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={toggleMute}>{muted?<VolumeX/>:<Volume2/>}</button>
  </div>
- <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
+ <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div>
+ <div
+  className="scrubWrap"
+  role="slider"
+  aria-label="Video ilerleme çubuğu"
+  aria-valuemin={0}
+  aria-valuemax={Math.round(duration)}
+  aria-valuenow={Math.round(elapsed)}
+  onPointerDown={ev=>{ev.stopPropagation();try{ev.currentTarget.setPointerCapture(ev.pointerId)}catch{};scrubAt(ev)}}
+  onPointerMove={ev=>{if(ev.buttons||ev.pointerType==='touch'){ev.stopPropagation();scrubAt(ev)}}}
+  onClick={ev=>ev.stopPropagation()}
+ >
+  <div className="scrubTrack">
+   <div className="scrubFill" style={{width:(duration>0?Math.min(100,(elapsed/duration)*100):0)+'%'}}/>
+  </div>
+ </div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
  {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
