@@ -3895,11 +3895,12 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             <TicaretEmblemIcon size={14} /> {wingInfo.label}
           </span>
         </div>
-        <div className="galleryControls">
-          <button type="button" className="primary" onClick={onExit}>
-            <Compass size={16} /> Akış
-          </button>
-        </div>
+      </div>
+
+      <div className="galleryControls">
+        <button type="button" className="primary" onClick={onExit}>
+          <Compass size={16} /> Akış
+        </button>
       </div>
 
       {(nearMailbox || nearSamovar || nearby) && (
