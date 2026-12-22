@@ -2475,8 +2475,14 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
   const [reelCommentsOpen, setReelCommentsOpen] = useState(false)
+  const [reelInfoOpen, setReelInfoOpen] = useState(false)
+  const [reelAudioHud, setReelAudioHud] = useState<"on" | "off" | null>(null)
+  const [reelHeartBurst, setReelHeartBurst] = useState(0)
+  const [reelLikedIds, setReelLikedIds] = useState<string[]>([])
   const [reelDragX, setReelDragX] = useState(0)
   const reelSwipeRef = useRef({ active: false, x0: 0, y0: 0, swiped: false })
+  const reelAudioTimerRef = useRef(0)
+  const reelHeartTimerRef = useRef(0)
   const [reelMuted, setReelMuted] = useState(false)
   const [reelPaused, setReelPaused] = useState(false)
   const reelVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -2507,6 +2513,16 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       if (Array.isArray(saved)) setLikedNotes(saved)
     } catch {
       // ignore
+    }
+    try {
+      const savedLikes = JSON.parse(localStorage.getItem("916-likes") || "[]")
+      if (Array.isArray(savedLikes)) setReelLikedIds(savedLikes)
+    } catch {
+      // ignore
+    }
+    return () => {
+      clearTimeout(reelAudioTimerRef.current)
+      clearTimeout(reelHeartTimerRef.current)
     }
   }, [])
 
@@ -2873,12 +2889,13 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
     const down = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
         if (reelCommentsOpen) setReelCommentsOpen(false)
+        else if (reelInfoOpen) setReelInfoOpen(false)
         else if (mailboxOpen) setMailboxOpen(false)
         else if (selected) setSelected(null)
         else onExit()
         return
       }
-      if (mailboxOpen || reelCommentsOpen) return
+      if (mailboxOpen || reelCommentsOpen || reelInfoOpen) return
       if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         if (ev.key === "+" || ev.key === "=" || ev.code === "NumpadAdd") {
           ev.preventDefault()
@@ -2925,7 +2942,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [mailboxOpen, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, selected])
+  }, [mailboxOpen, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -4127,6 +4144,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
           className="shade galleryShade reelFullShade"
           onClick={() => {
             setReelCommentsOpen(false)
+            setReelInfoOpen(false)
             setReelDragX(0)
             setSelected(null)
           }}
@@ -4136,7 +4154,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
-            style={reelDragX > 0 ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" } : undefined}
+            style={reelDragX !== 0 ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" } : undefined}
             onClick={(ev) => ev.stopPropagation()}
             onPointerDown={(ev) => {
               if (!ev.isPrimary || (ev.target as Element).closest("button")) return
@@ -4147,11 +4165,11 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               if (!sw.active || !ev.isPrimary) return
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
-              if (!sw.swiped && dx > 12 && dx > Math.abs(dy) * 1.2) {
+              if (!sw.swiped && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
                 sw.swiped = true
               }
               if (sw.swiped) {
-                setReelDragX(Math.max(0, dx))
+                setReelDragX(dx)
               }
             }}
             onPointerUp={(ev) => {
@@ -4160,8 +4178,9 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               sw.active = false
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
-              if (sw.swiped && dx > 68 && dx > Math.abs(dy) * 1.1) {
+              if (sw.swiped && Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.1) {
                 setReelCommentsOpen(false)
+                setReelInfoOpen(false)
                 setReelDragX(0)
                 setSelected(null)
               } else {
@@ -4174,82 +4193,150 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             }}
           >
             {selected.show ? (
-              <>
-                <video
-                  ref={reelVideoRef}
-                  key={selected.show.id}
-                  className="reelVideo"
-                  src={urlFor(selected.show, 1)}
-                  poster={urlFor(selected.show, 0)}
-                  autoPlay
-                  playsInline
-                  muted={reelMuted}
-                  loop
-                  onPlay={() => {
-                    setReelPaused(false)
-                    if (selected.show?.id) {
-                      fetch("/api/views", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ id: selected.show.id }),
-                      }).catch(() => {})
-                    }
-                  }}
-                  onPause={() => setReelPaused(true)}
-                  onClick={() => {
-                    const v = reelVideoRef.current
-                    if (!v) return
-                    if (v.paused) v.play().catch(() => {})
-                    else v.pause()
-                  }}
-                />
-                <div className="reelGradient" />
-                {reelPaused && (
-                  <button
-                    type="button"
-                    className="reelPlayBadge"
-                    aria-label="Oynat"
-                    onClick={() => reelVideoRef.current?.play().catch(() => {})}
-                  >
-                    <Play size={26} fill="currentColor" />
-                  </button>
-                )}
-                <div className="reelTopActions">
-                  <button
-                    type="button"
-                    aria-label="Yorumlar"
-                    onClick={() => {
-                      reelVideoRef.current?.pause()
-                      setReelCommentsOpen(true)
-                    }}
-                  >
-                    <MessageCircle size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={reelMuted ? "Sesi aç" : "Sesi kapat"}
-                    onClick={() => setReelMuted((m) => !m)}
-                  >
-                    {reelMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-                  </button>
-                  <button
-                    autoFocus
-                    type="button"
-                    aria-label="Kapat"
-                    onClick={() => {
-                      setReelCommentsOpen(false)
-                      setSelected(null)
-                    }}
-                  >
-                    <X size={19} />
-                  </button>
-                </div>
-                <div className="reelOverlay">
-                  <div className="reelAuthor">{selected.show.crew}</div>
-                  <div className="reelDept">{selected.show.dept}</div>
-                  <div className="reelTitle">{selected.show.title}</div>
-                </div>
-              </>
+              (() => {
+                const show = selected.show
+                const isReelLiked = reelLikedIds.includes(show.id)
+                const creatorsLabel =
+                  show.members && show.members.length
+                    ? show.members.map((m) => (m.last && m.last !== "-" ? `${m.first} ${m.last}` : m.first)).join(" & ")
+                    : show.crew.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join(" & ")
+                const toggleReelLike = async () => {
+                  const has = reelLikedIds.includes(show.id)
+                  const delta: 1 | -1 = has ? -1 : 1
+                  const next = has ? reelLikedIds.filter((id) => id !== show.id) : [...reelLikedIds, show.id]
+                  setReelLikedIds(next)
+                  try {
+                    localStorage.setItem("916-likes", JSON.stringify(next))
+                  } catch {}
+                  if (!has) {
+                    setReelHeartBurst(Date.now())
+                    clearTimeout(reelHeartTimerRef.current)
+                    reelHeartTimerRef.current = window.setTimeout(() => setReelHeartBurst(0), 760)
+                  }
+                  fetch("/api/likes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: show.id, delta }),
+                  }).catch(() => {})
+                }
+                const shareReel = async () => {
+                  const url = `${location.origin}/?dizi=${show.id}`
+                  try {
+                    if (navigator.share) await navigator.share({ title: show.title, url })
+                    else await navigator.clipboard.writeText(url)
+                  } catch {}
+                }
+                return (
+                  <>
+                    <video
+                      ref={reelVideoRef}
+                      key={show.id}
+                      className="reelVideo"
+                      src={urlFor(show, 1)}
+                      poster={urlFor(show, 0)}
+                      autoPlay
+                      playsInline
+                      muted={reelMuted}
+                      loop
+                      onPlay={() => {
+                        setReelPaused(false)
+                        fetch("/api/views", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ id: show.id }),
+                        }).catch(() => {})
+                      }}
+                      onPause={() => setReelPaused(true)}
+                      onClick={() => {
+                        const v = reelVideoRef.current
+                        if (!v) return
+                        if (v.paused) {
+                          v.play().catch(() => {})
+                          return
+                        }
+                        const nextMuted = !v.muted
+                        v.muted = nextMuted
+                        setReelMuted(nextMuted)
+                        setReelAudioHud(nextMuted ? "off" : "on")
+                        clearTimeout(reelAudioTimerRef.current)
+                        reelAudioTimerRef.current = window.setTimeout(() => setReelAudioHud(null), 950)
+                      }}
+                    />
+                    <div className="reelGradient" />
+                    {reelPaused && (
+                      <button
+                        type="button"
+                        className="reelPlayBadge"
+                        aria-label="Oynat"
+                        onClick={() => reelVideoRef.current?.play().catch(() => {})}
+                      >
+                        <Play size={26} fill="currentColor" />
+                      </button>
+                    )}
+                    {reelAudioHud && (
+                      <div className="audioHud" aria-hidden="true">
+                        {reelAudioHud === "off" ? <VolumeX size={28} /> : <Volume2 size={28} />}
+                      </div>
+                    )}
+                    {reelHeartBurst > 0 && (
+                      <div key={reelHeartBurst} className="heartBurst" aria-hidden="true">
+                        <Heart size={78} fill="currentColor" />
+                      </div>
+                    )}
+                    <div className="reelTopActions">
+                      <button
+                        autoFocus
+                        type="button"
+                        aria-label="Kapat"
+                        onClick={() => {
+                          setReelCommentsOpen(false)
+                          setReelInfoOpen(false)
+                          setSelected(null)
+                        }}
+                      >
+                        <X size={19} />
+                      </button>
+                    </div>
+                    <div className="rail reelRail">
+                      <button
+                        type="button"
+                        aria-label="Beğen"
+                        aria-pressed={isReelLiked}
+                        onClick={() => void toggleReelLike()}
+                      >
+                        <Heart fill={isReelLiked ? "currentColor" : "none"} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Yorumlar"
+                        onClick={() => {
+                          reelVideoRef.current?.pause()
+                          setReelCommentsOpen(true)
+                        }}
+                      >
+                        <MessageCircle />
+                      </button>
+                      <button type="button" aria-label="Paylaş" onClick={() => void shareReel()}>
+                        <Send />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Künye"
+                        onClick={() => {
+                          reelVideoRef.current?.pause()
+                          setReelInfoOpen(true)
+                        }}
+                      >
+                        <Info />
+                      </button>
+                    </div>
+                    <div className="reelOverlay">
+                      <div className="reelTitle">{show.title}</div>
+                      <div className="reelAuthor">{creatorsLabel}</div>
+                    </div>
+                  </>
+                )
+              })()
             ) : (
               <div className="reelEmpty">
                 <img className="reelPlaceholderImg" src="/buraya-bakarlar.jpg" alt="Buraya Bakarlar" />
@@ -4265,6 +4352,57 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {selected?.show && reelInfoOpen && (
+        <div
+          className="shade commentsShade"
+          onClick={() => {
+            setReelInfoOpen(false)
+            reelVideoRef.current?.play().catch(() => {})
+          }}
+        >
+          <div className="drawer" role="dialog" aria-modal="true" aria-label="Künye" onClick={(ev) => ev.stopPropagation()}>
+            <div className="drawerTop">
+              <h2>Künye</h2>
+              <button
+                autoFocus
+                type="button"
+                aria-label="Kapat"
+                onClick={() => {
+                  setReelInfoOpen(false)
+                  reelVideoRef.current?.play().catch(() => {})
+                }}
+              >
+                <X />
+              </button>
+            </div>
+            <div className="creditCard">
+              <div className="creditBlock">
+                <span className="creditLabel">Film Adı</span>
+                <h2>{selected.show.title}</h2>
+              </div>
+              <div className="creditBlock">
+                <span className="creditLabel">Eser Sahipleri</span>
+                <p className="creditStrong">
+                  {selected.show.members && selected.show.members.length
+                    ? selected.show.members.map((m) => (m.last && m.last !== "-" ? `${m.first} ${m.last}` : m.first)).join(" & ")
+                    : selected.show.crew}
+                </p>
+              </div>
+              <div className="creditGrid">
+                <div className="creditBlock">
+                  <span className="creditLabel">Bölüm</span>
+                  <p className="creditStrong">{selected.show.dept}</p>
+                </div>
+                <div className="creditBlock">
+                  <span className="creditLabel">Hazırlanma Yılı</span>
+                  <p className="creditStrong">{selected.show.term || "2026"}</p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}
