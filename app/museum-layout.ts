@@ -252,10 +252,19 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   const wingNeed: Record<Exclude<WingId, "atrium">, number> = { medya: 0, halkla: 0, gorsel: 0 }
   for (const show of shows) wingNeed[deptToWing(show.dept)]++
 
+  // Prioritize central / inner walls over outer perimeter walls (r=0, c=0, r=24),
+  // ordered by proximity to the Atrium center so paintings cluster naturally around the heart of the museum
+  // and avoid the farthest outer edges.
+  const isOuterWall = (c: { col: number; row: number }) => c.row === 0 || c.col === 0 || c.row === 24
+  const centerDist = (c: { col: number; row: number }) => Math.hypot(c.col - 16.5, c.row - 14.5)
+
   const pickForWing = (wing: Exclude<WingId, "atrium">, minStep: number, minDiag: number) => {
+    const sorted = candidates
+      .filter((cand) => cand.wing === wing)
+      .sort((a, b) => Number(isOuterWall(a)) - Number(isOuterWall(b)) || centerDist(a) - centerDist(b))
+
     const out: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = []
-    for (const cand of candidates) {
-      if (cand.wing !== wing) continue
+    for (const cand of sorted) {
       const tooClose = out.some((p) => {
         if (p.facing === cand.facing && p.facing === "S" && p.row === cand.row && Math.abs(p.col - cand.col) < minStep)
           return true
@@ -271,8 +280,9 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
 
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = []
   for (const w of ["medya", "halkla", "gorsel"] as const) {
-    const spacious = pickForWing(w, 3, 2.2)
-    rawSlots.push(...(spacious.length >= wingNeed[w] ? spacious : pickForWing(w, 2, 1.6)))
+    const pool = pickForWing(w, 2, 1.6)
+    // Keep only the most central slots needed for this wing (inner walls first, never farthest outer edges)
+    rawSlots.push(...pool.slice(0, Math.max(wingNeed[w], 1)))
   }
 
   const shuffleArr = <T,>(arr: T[]): T[] => {
@@ -293,7 +303,7 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     viewRow: s.facing === "S" ? s.row + 1 : s.row,
   }))
 
-  // Randomly distribute artworks across all well-spaced slots in each department wing
+  // Randomly distribute artworks across the selected central, balanced slots in each department wing
   const byWing: Record<Exclude<WingId, "atrium">, PanelSlot[]> = {
     medya: shuffleArr(slots.filter((s) => s.wing === "medya")),
     halkla: shuffleArr(slots.filter((s) => s.wing === "halkla")),
