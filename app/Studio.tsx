@@ -548,7 +548,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||(mode==='catalog'?'Katalog':feedTab==='people'?'Kişiler':'Diziler'))===t?'on':''} onClick={()=>nav(t)}><I size={20}/>{t}</button>)}</nav>}
  {mode==='catalog'&&<section className="catalogPage" aria-label="Katalog">
   <div className="catalogHead">
-   <div className="catalogBar"><Brand/><span className="catalogTitle">Katalog</span></div>
+   <div className="catalogBar"><Brand/></div>
    <div className="catalogTabs" role="tablist" aria-label="Katalog bölümü">
     <button role="tab" aria-selected={catalogTab==='series'} className={catalogTab==='series'?'on':''} onClick={()=>setCatalogTab('series')}>Diziler ({activeSeries.length})</button>
     <button role="tab" aria-selected={catalogTab==='people'} className={catalogTab==='people'?'on':''} onClick={()=>setCatalogTab('people')}>Kişiler ({activePeople.length})</button>
