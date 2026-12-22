@@ -1,8 +1,9 @@
 "use client"
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
-import {Heart,Play,ListVideo,Clapperboard,UserRound,Users,LayoutGrid,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
+import {Heart,MessageCircle,Play,ListVideo,Clapperboard,UserRound,Users,LayoutGrid,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
 import {Gallery} from './Gallery'
+import {CommentsDrawer} from './CommentsDrawer'
 import {usePwaInit} from './InstallApp'
 import {api} from './api-client'
 import {departments,urlFor,thumbFor,type Show,type Data} from './model'
@@ -53,7 +54,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[seriesFeed,setSeriesFeed]=useState<Show[]>([]),[peopleFeed,setPeopleFeed]=useState<Show[]>([]),[feedTab,setFeedTab]=useState<'series'|'people'>('series'),[catalogTab,setCatalogTab]=useState<'series'|'people'>('series'),[seriesIdx,setSeriesIdx]=useState(0),[peopleIdx,setPeopleIdx]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'catalog'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
- const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
+ const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[commentCounts,setCommentCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false)
  const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
@@ -97,6 +98,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  async function reload(){await load(true);setSeriesIdx(0);setPeopleIdx(0);episode(-1)}
  async function loadViews(){try{const r=await fetch('/api/views',{cache:'no-store'});if(r.ok){const j=await r.json() as {views?:Record<string,number>};if(j.views)setViews(j.views)}}catch{}}
  async function loadLikes(){try{const r=await fetch('/api/likes',{cache:'no-store'});if(r.ok){const j=await r.json() as {likes?:Record<string,number>};if(j.likes)setLikeCounts(j.likes)}}catch{}}
+ async function loadCommentCounts(){try{const r=await fetch('/api/comments',{cache:'no-store'});if(r.ok){const j=await r.json() as {counts?:Record<string,number>};if(j.counts)setCommentCounts(j.counts)}}catch{}}
  async function recordView(id:string){
   if(!id||viewedRef.current.has(id))return
   viewedRef.current.add(id)
@@ -108,7 +110,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  function formatViews(n:number){if(n>=1000000)return (n/1000000).toFixed(1).replace(/\.0$/,'')+'M';if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,'')+'B';return String(n)}
  useEffect(()=>{
-   like(read('likes',[]));void loadViews();void loadLikes()
+   like(read('likes',[]));void loadViews();void loadLikes();void loadCommentCounts()
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
@@ -403,7 +405,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const visible=feed.filter(a=>(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
  const showText=chrome||paused||dragY!==0
  const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
- return mode==='gallery'?<Gallery shows={galleryShows} likeCounts={likeCounts} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
+ return mode==='gallery'?<Gallery shows={galleryShows} likeCounts={likeCounts} isAdmin={data.admin} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
@@ -440,6 +442,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  </header>
  <div className="rail">
  <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
+ <button className="railCountBtn" aria-label="Yorumlar" onClick={()=>open('Yorumlar')}><MessageCircle/>{(commentCounts[s.id]??0)>0&&<span>{commentCounts[s.id]}</span>}</button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
  </div>
@@ -471,7 +474,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    <div className="scrubFill" style={{width:(duration>0?Math.min(100,(elapsed/duration)*100):0)+'%'}}><span className="scrubThumb"/></div>
   </div>
  </div>}
- {sheet&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
+ {sheet==='Yorumlar'&&<CommentsDrawer projectId={s.id} title={s.title} isAdmin={data.admin} onClose={()=>open('')} onCountChange={(pid,cnt)=>setCommentCounts(prev=>({...prev,[pid]:cnt}))}/>}
+ {sheet&&sheet!=='Yorumlar'&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
  {sheet==='Panel'&&<Panel data={data} reload={reload} login={login} logout={logout}/>}

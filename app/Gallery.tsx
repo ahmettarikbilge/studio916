@@ -1,6 +1,7 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Coffee, Compass, CornerDownRight, Film, Heart, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Coffee, Compass, CornerDownRight, Film, Heart, Info, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { CommentsDrawer } from "./CommentsDrawer"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -48,6 +49,7 @@ import { buildMuseumTextures, type MuseumTexturePack } from "./museum-textures"
 type GalleryProps = {
   shows: Show[]
   likeCounts?: Record<string, number>
+  isAdmin?: boolean
   onWatch: (show: Show, episodeIndex?: number) => void
   onExit: () => void
 }
@@ -2261,7 +2263,7 @@ function drawPaintingOnWall(
   return { slot, cx, cy, rx: 19, ry: 22 }
 }
 
-export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
+export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }: GalleryProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -2336,6 +2338,7 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
 
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
+  const [reelCommentsOpen, setReelCommentsOpen] = useState(false)
   const [reelMuted, setReelMuted] = useState(false)
   const [reelPaused, setReelPaused] = useState(false)
   const reelVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -2731,12 +2734,13 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
-        if (mailboxOpen) setMailboxOpen(false)
+        if (reelCommentsOpen) setReelCommentsOpen(false)
+        else if (mailboxOpen) setMailboxOpen(false)
         else if (selected) setSelected(null)
         else onExit()
         return
       }
-      if (mailboxOpen) return
+      if (mailboxOpen || reelCommentsOpen) return
       if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         if (ev.key === "+" || ev.key === "=" || ev.code === "NumpadAdd") {
           ev.preventDefault()
@@ -2783,7 +2787,7 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [mailboxOpen, nearMailbox, nearSamovar, nearby, onExit, selected])
+  }, [mailboxOpen, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -3985,7 +3989,13 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
       )}
 
       {selected && (
-        <div className="shade galleryShade" onClick={() => setSelected(null)}>
+        <div
+          className="shade galleryShade"
+          onClick={() => {
+            setReelCommentsOpen(false)
+            setSelected(null)
+          }}
+        >
           <div
             className="reelModal"
             role="dialog"
@@ -4037,12 +4047,30 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
                 <div className="reelTopActions">
                   <button
                     type="button"
+                    aria-label="Yorumlar"
+                    onClick={() => {
+                      reelVideoRef.current?.pause()
+                      setReelCommentsOpen(true)
+                    }}
+                  >
+                    <MessageCircle size={18} />
+                  </button>
+                  <button
+                    type="button"
                     aria-label={reelMuted ? "Sesi aç" : "Sesi kapat"}
                     onClick={() => setReelMuted((m) => !m)}
                   >
                     {reelMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                   </button>
-                  <button autoFocus type="button" aria-label="Kapat" onClick={() => setSelected(null)}>
+                  <button
+                    autoFocus
+                    type="button"
+                    aria-label="Kapat"
+                    onClick={() => {
+                      setReelCommentsOpen(false)
+                      setSelected(null)
+                    }}
+                  >
                     <X size={19} />
                   </button>
                 </div>
@@ -4069,6 +4097,18 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
             )}
           </div>
         </div>
+      )}
+
+      {selected?.show && reelCommentsOpen && (
+        <CommentsDrawer
+          projectId={selected.show.id}
+          title={selected.show.title}
+          isAdmin={isAdmin}
+          onClose={() => {
+            setReelCommentsOpen(false)
+            reelVideoRef.current?.play().catch(() => {})
+          }}
+        />
       )}
     </div>
   )
