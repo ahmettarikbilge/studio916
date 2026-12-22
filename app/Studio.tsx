@@ -52,7 +52,7 @@ function Brand(){
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[seriesFeed,setSeriesFeed]=useState<Show[]>([]),[peopleFeed,setPeopleFeed]=useState<Show[]>([]),[feedTab,setFeedTab]=useState<'series'|'people'>('series'),[catalogTab,setCatalogTab]=useState<'series'|'people'>('series'),[seriesIdx,setSeriesIdx]=useState(0),[peopleIdx,setPeopleIdx]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
- const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
+ const [mode,setMode]=useState<'feed'|'catalog'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
  const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false)
@@ -172,7 +172,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  useEffect(()=>{
   const v=player.current;if(!v)return
-  if(sheet||mode==='gallery'){v.pause();return}
+  if(sheet||mode!=='feed'){v.pause();return}
   // If go() already started this exact src synchronously inside the swipe gesture, don't double-call play()!
   if(handledSrcRef.current===src&&!v.paused){
    v.muted=userMutedRef.current
@@ -221,7 +221,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   }
  },[mode,sheet,paused,s.id])
  useEffect(()=>{
-  if(paused||!chrome||sheet||mode==='gallery')return
+  if(paused||!chrome||sheet||mode!=='feed')return
   const id=setTimeout(()=>show(false),2800);return()=>clearTimeout(id)
  },[paused,chrome,sheet,mode,s.id,ep])
  function goInTab(targetTab:'series'|'people',n:number,e=-1,d=1,animate=false,startOffset=0){
@@ -254,7 +254,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   history.replaceState(null,'','/?dizi='+nextShow.id)
   // Synchronously switch source & play on the persistent <video> inside the user gesture so mobile keeps sound unlocked!
   const v=player.current
-  if(v&&mode==='feed'){
+  if(v&&mode!=='gallery'){
    const nextSrc=urlFor(nextShow,nextActive+1)
    handledSrcRef.current=nextSrc
    if(v.getAttribute('src')!==nextSrc){
@@ -303,7 +303,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  useEffect(()=>{
   function key(ev:KeyboardEvent){
-   if(mode==='gallery')return
+   if(mode!=='feed')return
    if(sheet){if(ev.key==='Escape')open('');return}
    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();move(ev.key==='ArrowDown'?1:-1)}
    if(ev.key==='Escape'&&playing)go(idx)
@@ -387,7 +387,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(title==='Diziler'){setFromGallery(false);setMode('feed');goInTab('series',seriesIdx)}
   else if(title==='Kişiler'){setFromGallery(false);setMode('feed');goInTab('people',peopleIdx)}
   else if(title==='Sergi'){open('');void loadLikes();setMode('gallery')}
-  else if(title==='Katalog'){filter('');search('');setCatalogTab(feedTab);open('Katalog');void loadViews()}
+  else if(title==='Katalog'){open('');filter('');search('');setCatalogTab(feedTab);setMode('catalog');void loadViews()}
   else{filter('');search('');open(title);if(title==='Panel')void load()}
  }
  function watchFromGallery(show:Show,epIndex=0){
@@ -445,8 +445,18 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  </div>
  {audioHud&&<div className="audioHud" aria-hidden="true">{audioHud==='off'?<VolumeX size={28}/>:<Volume2 size={28}/>}</div>}
  <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
- {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||(feedTab==='people'?'Kişiler':'Diziler'))===t?'on':''} onClick={()=>nav(t)}><I size={20}/>{t}</button>)}</nav>}
- {!sheet&&<div
+ {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||(mode==='catalog'?'Katalog':feedTab==='people'?'Kişiler':'Diziler'))===t?'on':''} onClick={()=>nav(t)}><I size={20}/>{t}</button>)}</nav>}
+ {mode==='catalog'&&<section className="catalogPage" aria-label="Katalog">
+  <div className="catalogHead">
+   <div className="catalogBar"><Brand/><span className="catalogTitle">Katalog</span></div>
+   <div className="catalogTabs" role="tablist" aria-label="Katalog bölümü">
+    <button role="tab" aria-selected={catalogTab==='series'} className={catalogTab==='series'?'on':''} onClick={()=>setCatalogTab('series')}>Diziler ({activeSeries.length})</button>
+    <button role="tab" aria-selected={catalogTab==='people'} className={catalogTab==='people'?'on':''} onClick={()=>setCatalogTab('people')}>Kişiler ({activePeople.length})</button>
+   </div>
+  </div>
+  <div className="catalogPageGrid">{(catalogTab==='people'?activePeople:activeSeries).map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>{setMode('feed');goInTab(catalogTab,i)}}><img src={thumbFor(a)} alt={a.title} loading="eager" decoding="async" fetchPriority={i<12?'high':'auto'}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>
+ </section>}
+ {!sheet&&mode==='feed'&&<div
   className="scrubWrap"
   role="slider"
   aria-label="Video ilerleme çubuğu"
@@ -480,16 +490,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   </div>
  </div>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
- {sheet==='Katalog'&&<>
-  <div className="catalogTabs" role="tablist" aria-label="Katalog bölümü">
-   <button role="tab" aria-selected={catalogTab==='series'} className={catalogTab==='series'?'on':''} onClick={()=>setCatalogTab('series')}>Diziler ({activeSeries.length})</button>
-   <button role="tab" aria-selected={catalogTab==='people'} className={catalogTab==='people'?'on':''} onClick={()=>setCatalogTab('people')}>Kişiler ({activePeople.length})</button>
-  </div>
-  <div className="catalogGrid">{(catalogTab==='people'?activePeople:activeSeries).map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>goInTab(catalogTab,i)}><img src={thumbFor(a)} alt={a.title} loading="eager" decoding="async" fetchPriority={i<12?'high':'auto'}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>
- </>}
  </div></div>}
  {tip&&<div className="toast" role="status">{tip}</div>}
  </div>
- <div className="pager"><button aria-label="Önceki" onClick={()=>move(-1)}><ChevronUp/></button><button aria-label="Sonraki" onClick={()=>move(1)}><ChevronDown/></button></div>
+ {mode==='feed'&&<div className="pager"><button aria-label="Önceki" onClick={()=>move(-1)}><ChevronUp/></button><button aria-label="Sonraki" onClick={()=>move(1)}><ChevronDown/></button></div>}
  </main>
 }
