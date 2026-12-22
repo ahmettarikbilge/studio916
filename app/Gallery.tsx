@@ -1507,8 +1507,8 @@ function drawSamovarTable(
   ctx.closePath()
   ctx.fill()
 
-  // 2. Floor-length draped white tablecloth (left-front & right-front sides + subtle cloth pleats)
-  ctx.fillStyle = "#e5e1d7"
+  // 2. Floor-length draped cream-linen tablecloth with pixel-art folds & gold hem trim
+  ctx.fillStyle = "#ece4d5"
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 1.2
   ctx.beginPath()
@@ -1520,7 +1520,7 @@ function drawSamovarTable(
   ctx.fill()
   ctx.stroke()
 
-  ctx.fillStyle = "#d0cabd"
+  ctx.fillStyle = "#d2c6b2"
   ctx.beginPath()
   ctx.moveTo(tS.x, tS.y)
   ctx.lineTo(tE.x, tE.y)
@@ -1530,26 +1530,31 @@ function drawSamovarTable(
   ctx.fill()
   ctx.stroke()
 
-  // Subtle vertical cloth pleat lines
-  ctx.strokeStyle = "rgba(110, 104, 92, 0.35)"
-  ctx.lineWidth = 1
-  for (const frac of [0.32, 0.68]) {
+  // Subtle gold embroidered border near cloth hem + woven pixel pleat shading
+  ctx.strokeStyle = "#c9a255"
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.moveTo(fW.x + 1, fW.y - 4)
+  ctx.lineTo(fS.x, fS.y - 4)
+  ctx.lineTo(fE.x - 1, fE.y - 4)
+  ctx.stroke()
+
+  for (const frac of [0.22, 0.48, 0.74]) {
     const lx = tW.x + (tS.x - tW.x) * frac
     const ly = tW.y + (tS.y - tW.y) * frac
-    ctx.beginPath()
-    ctx.moveTo(lx, ly + 2)
-    ctx.lineTo(lx, ly + tableH - 2)
-    ctx.stroke()
+    ctx.fillStyle = "rgba(122, 108, 88, 0.28)"
+    ctx.fillRect(Math.round(lx), Math.round(ly + 3), 2, tableH - 7)
+    ctx.fillStyle = "rgba(255, 252, 245, 0.45)"
+    ctx.fillRect(Math.round(lx - 1.5), Math.round(ly + 3), 1.5, tableH - 7)
+
     const rx = tS.x + (tE.x - tS.x) * frac
     const ry = tS.y + (tE.y - tS.y) * frac
-    ctx.beginPath()
-    ctx.moveTo(rx, ry + 2)
-    ctx.lineTo(rx, ry + tableH - 2)
-    ctx.stroke()
+    ctx.fillStyle = "rgba(92, 80, 64, 0.28)"
+    ctx.fillRect(Math.round(rx), Math.round(ry + 3), 2, tableH - 7)
   }
 
-  // White square tabletop
-  ctx.fillStyle = "#f7f5ef"
+  // Warm linen square tabletop with subtle woven dither
+  ctx.fillStyle = "#faf5ea"
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 1.2
   ctx.beginPath()
@@ -1561,8 +1566,18 @@ function drawSamovarTable(
   ctx.fill()
   ctx.stroke()
 
+  // Subtle inner burgundy-gold table runner accent
   const cx = (tN.x + tS.x) / 2
   const cy = (tN.y + tS.y) / 2
+  ctx.strokeStyle = "rgba(184, 140, 64, 0.35)"
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(tN.x + (cx - tN.x) * 0.22, tN.y + (cy - tN.y) * 0.22)
+  ctx.lineTo(tE.x + (cx - tE.x) * 0.22, tE.y + (cy - tE.y) * 0.22)
+  ctx.lineTo(tS.x + (cx - tS.x) * 0.22, tS.y + (cy - tS.y) * 0.22)
+  ctx.lineTo(tW.x + (cx - tW.x) * 0.22, tW.y + (cy - tW.y) * 0.22)
+  ctx.closePath()
+  ctx.stroke()
 
   // 3. Cylindrical 2-tap stainless-steel Turkish semaver (center-back of table)
   const sx = Math.round(cx - 1)
@@ -1600,12 +1615,16 @@ function drawSamovarTable(
   ctx.fill()
   ctx.stroke()
 
-  // Two black/chrome side taps (2 musluklu)
+  // Two black/chrome side taps (2 musluklu) + warm glowing indicator light
   ctx.fillStyle = "#1b202a"
   ctx.fillRect(sx - 5.5, sy - 6.5, 2.5, 4.5)
   ctx.fillRect(sx - 6.5, sy - 6.5, 4.2, 1.8)
   ctx.fillRect(sx + 3.0, sy - 6.5, 2.5, 4.5)
   ctx.fillRect(sx + 2.3, sy - 6.5, 4.2, 1.8)
+  // Tiny pulsing warm amber pilot lamp on front of semaver
+  const lampPulse = 0.72 + Math.sin(time * 4.5) * 0.28
+  ctx.fillStyle = `rgba(255, 168, 56, ${lampPulse.toFixed(2)})`
+  ctx.fillRect(sx - 1, sy - 11.5, 2, 2)
 
   // Matching stainless-steel teapot (demlik) perched on top of the semaver
   const ty = sy - sh - 1
@@ -1699,119 +1718,236 @@ function drawSamovarTable(
 }
 
 function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number, time: number) {
-  // Round cocktail/bistro table draped in white tablecloth with cinched ribbon + Turkish tea & cookies!
+  // Rich pixel-art draped cocktail/bistro table with linen pleats, satin bow, flowers, Turkish tea & treats!
   const c = isoToScreen(col + 0.5, row + 0.5)
   const bx = Math.round(c.x)
   const by = Math.round(c.y)
-  const h = 29
+  const h = 30
+  const variant = (col * 5 + row * 3) % 3
 
-  // Soft elliptical floor shadow
-  ctx.fillStyle = "rgba(10, 13, 22, 0.22)"
+  // Layered ambient + directional floor shadow
+  ctx.fillStyle = "rgba(10, 13, 22, 0.24)"
   ctx.beginPath()
-  ctx.ellipse(bx + 5, by + 2, 14, 7, 0.15, 0, Math.PI * 2)
+  ctx.ellipse(bx + 5, by + 2.5, 15, 7.5, 0.14, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = "rgba(10, 13, 22, 0.16)"
+  ctx.beginPath()
+  ctx.ellipse(bx + 1, by + 2, 11.5, 5.2, 0, 0, Math.PI * 2)
   ctx.fill()
 
-  // Hourglass white cloth skirt (flared at bottom & top, cinched at waist)
-  ctx.fillStyle = "#e3dfd6"
+  // Hourglass cream-linen cloth skirt (flared at top & bottom, cinched at waist)
+  ctx.fillStyle = "#ede5d6"
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 1.2
   ctx.beginPath()
-  ctx.moveTo(bx - 12, by - h + 3)
-  ctx.quadraticCurveTo(bx - 4, by - h * 0.45, bx - 10, by)
-  ctx.quadraticCurveTo(bx, by + 4.5, bx + 10, by)
-  ctx.quadraticCurveTo(bx + 4, by - h * 0.45, bx + 12, by - h + 3)
+  ctx.moveTo(bx - 12.5, by - h + 3)
+  ctx.quadraticCurveTo(bx - 4.2, by - h * 0.46, bx - 10.5, by)
+  ctx.quadraticCurveTo(bx - 5, by + 3.5, bx, by + 4.4)
+  ctx.quadraticCurveTo(bx + 5, by + 3.5, bx + 10.5, by)
+  ctx.quadraticCurveTo(bx + 4.2, by - h * 0.46, bx + 12.5, by - h + 3)
   ctx.closePath()
   ctx.fill()
   ctx.stroke()
 
-  // Shaded right half of cloth skirt for 3D roundness
-  ctx.fillStyle = "rgba(130, 122, 108, 0.24)"
+  // Warm sunlit highlight on left drape + deeper shadow on right drape
+  ctx.fillStyle = "rgba(255, 252, 244, 0.52)"
+  ctx.beginPath()
+  ctx.moveTo(bx - 11.5, by - h + 4)
+  ctx.quadraticCurveTo(bx - 4.8, by - h * 0.46, bx - 9.2, by - 0.5)
+  ctx.lineTo(bx - 4.5, by + 2.2)
+  ctx.quadraticCurveTo(bx - 2.2, by - h * 0.46, bx - 5, by - h + 5)
+  ctx.closePath()
+  ctx.fill()
+
+  ctx.fillStyle = "rgba(122, 108, 90, 0.30)"
   ctx.beginPath()
   ctx.moveTo(bx + 1, by - h + 4)
-  ctx.quadraticCurveTo(bx + 3, by - h * 0.45, bx + 2, by + 2)
-  ctx.quadraticCurveTo(bx + 7, by + 2, bx + 10, by)
-  ctx.quadraticCurveTo(bx + 4, by - h * 0.45, bx + 12, by - h + 3)
+  ctx.quadraticCurveTo(bx + 3.2, by - h * 0.46, bx + 2.2, by + 3.2)
+  ctx.quadraticCurveTo(bx + 7, by + 2.6, bx + 10, by - 0.2)
+  ctx.quadraticCurveTo(bx + 4.2, by - h * 0.46, bx + 11.8, by - h + 3.5)
   ctx.closePath()
   ctx.fill()
 
-  // Subtle vertical pleat folds
-  ctx.strokeStyle = "rgba(110, 104, 92, 0.35)"
-  ctx.lineWidth = 0.9
-  ctx.beginPath()
-  ctx.moveTo(bx - 4, by - h * 0.42)
-  ctx.lineTo(bx - 5.5, by + 1)
-  ctx.moveTo(bx + 3.5, by - h * 0.42)
-  ctx.lineTo(bx + 5, by + 1)
-  ctx.stroke()
+  // Pixel-art linen vertical drapery folds (dark groove + bright ridge pairs)
+  const folds = [
+    [-6.5, -2.8, -7.8],
+    [-2.5, -1.0, -3.2],
+    [2.0, 1.0, 2.8],
+    [6.0, 2.8, 7.2],
+  ]
+  for (const [topX, midX, botX] of folds) {
+    ctx.strokeStyle = "rgba(104, 92, 74, 0.42)"
+    ctx.lineWidth = 1.1
+    ctx.beginPath()
+    ctx.moveTo(bx + topX, by - h + 6)
+    ctx.quadraticCurveTo(bx + midX, by - h * 0.46, bx + botX, by + 1.5)
+    ctx.stroke()
+    ctx.strokeStyle = "rgba(255, 252, 245, 0.55)"
+    ctx.lineWidth = 0.8
+    ctx.beginPath()
+    ctx.moveTo(bx + topX - 1.1, by - h + 6)
+    ctx.quadraticCurveTo(bx + midX - 1.1, by - h * 0.46, bx + botX - 1.1, by + 1.5)
+    ctx.stroke()
+  }
 
-  // Cinched burgundy-gold satin ribbon around waist
-  ctx.fillStyle = "#7a2c33"
-  ctx.fillRect(bx - 5.5, by - h * 0.48, 11, 2.8)
+  // Subtle pixel-art woven hem dots along skirt bottom
+  ctx.fillStyle = "rgba(182, 146, 82, 0.65)"
+  for (let i = -8; i <= 8; i += 4) {
+    const arcY = Math.round(by + 2.2 - (i * i) * 0.032)
+    ctx.fillRect(bx + i, arcY, 2, 1.2)
+  }
+
+  // Cinched burgundy satin sash with gold trim + cute tied ribbon tails
+  const wy = Math.round(by - h * 0.48)
+  ctx.fillStyle = "#7a262f"
+  ctx.fillRect(bx - 5.8, wy, 11.6, 3.2)
+  ctx.fillStyle = "#e1bc74"
+  ctx.fillRect(bx - 5.8, wy, 11.6, 0.8)
+  ctx.fillRect(bx - 5.8, wy + 2.4, 11.6, 0.8)
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 0.8
-  ctx.strokeRect(bx - 5.5, by - h * 0.48, 11, 2.8)
+  ctx.strokeRect(bx - 5.8, wy, 11.6, 3.2)
+  // Small bow knot & fluttering tails on front-left of sash
+  ctx.fillStyle = "#94323c"
+  ctx.fillRect(bx - 3.4, wy + 2.5, 1.8, 3.6)
+  ctx.fillRect(bx - 1.2, wy + 2.5, 1.8, 4.2)
+  ctx.fillStyle = "#b03d48"
+  ctx.fillRect(bx - 3.6, wy + 0.4, 4.4, 2.2)
 
-  // Round isometric white tabletop
-  ctx.fillStyle = "#f8f6f0"
+  // Round isometric linen tabletop with subtle overhanging cloth rim
+  ctx.fillStyle = "#e2d8c6"
+  ctx.beginPath()
+  ctx.ellipse(bx, by - h + 1.5, 14.8, 8.8, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = "#fbf7ee"
   ctx.strokeStyle = OUTLINE
   ctx.lineWidth = 1.2
   ctx.beginPath()
-  ctx.ellipse(bx, by - h, 14.5, 8.6, 0, 0, Math.PI * 2)
+  ctx.ellipse(bx, by - h, 14.8, 8.6, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
 
-  // Small white porcelain cookie plate (kurabiye tabağı) in center-left
-  const plX = bx - 3.5
-  const plY = by - h + 0.5
+  // Delicate stitched linen edge ring on tabletop
+  ctx.strokeStyle = "rgba(186, 152, 92, 0.38)"
+  ctx.lineWidth = 0.9
+  ctx.beginPath()
+  ctx.ellipse(bx, by - h, 12.2, 6.8, 0, 0, Math.PI * 2)
+  ctx.stroke()
+
+  // Centerpiece variation so every bistro feels cozy and hand-set!
+  if (variant === 0) {
+    // Tiny porcelain flower vase with red/gold blooms + cookies + 2 steaming teas
+    const vx = bx - 6.5
+    const vy = by - h - 2.2
+    ctx.fillStyle = "#dce4ee"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.7
+    ctx.fillRect(vx - 1.5, vy - 4.2, 3, 4.2)
+    ctx.strokeRect(vx - 1.5, vy - 4.2, 3, 4.2)
+    ctx.fillStyle = "#3c7c4a"
+    ctx.fillRect(vx - 1.8, vy - 6.2, 3.6, 2.2)
+    ctx.fillStyle = "#d93b48"
+    ctx.fillRect(vx - 2.2, vy - 7.6, 2, 2)
+    ctx.fillStyle = "#ffd166"
+    ctx.fillRect(vx + 0.2, vy - 8.2, 2, 2)
+  } else if (variant === 1) {
+    // Small folded napkin holder + simit/pastry plate
+    const nx = bx - 7.2
+    const ny = by - h - 1.4
+    ctx.fillStyle = "#f4efe6"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.7
+    ctx.fillRect(nx - 2, ny - 3.5, 4, 3.5)
+    ctx.strokeRect(nx - 2, ny - 3.5, 4, 3.5)
+    ctx.fillStyle = "#7a262f"
+    ctx.fillRect(nx - 2, ny - 1.4, 4, 1.4)
+  } else {
+    // Tiny warm brass tea-light candle / yellow flower bud
+    const cx0 = bx - 6.8
+    const cy0 = by - h - 2.0
+    ctx.fillStyle = "#d4a84f"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.7
+    ctx.fillRect(cx0 - 1.6, cy0 - 2.8, 3.2, 2.8)
+    ctx.strokeRect(cx0 - 1.6, cy0 - 2.8, 3.2, 2.8)
+    const flicker = 0.75 + Math.sin(time * 7 + col) * 0.25
+    ctx.fillStyle = `rgba(255, 210, 96, ${flicker.toFixed(2)})`
+    ctx.fillRect(cx0 - 0.8, cy0 - 4.8, 1.6, 2)
+  }
+
+  // Porcelain treat plate in center-left (cookies / simit / lokum)
+  const plX = bx - 1.5
+  const plY = by - h + 1.2
   ctx.fillStyle = "#ffffff"
   ctx.strokeStyle = "#9aa0ab"
   ctx.lineWidth = 0.8
   ctx.beginPath()
-  ctx.ellipse(plX, plY, 5.2, 2.8, 0, 0, Math.PI * 2)
+  ctx.ellipse(plX, plY, 5.4, 2.9, 0, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
-  // 3 golden-brown cookies with tiny chocolate chips
-  const cookies = [
-    [-2, -0.6],
-    [1.6, -0.8],
-    [0, 0.7],
-  ]
-  for (const [ox, oy] of cookies) {
-    ctx.fillStyle = "#c98b44"
+
+  if (variant === 1) {
+    // Golden sesame simit ring!
+    ctx.strokeStyle = "#b8742a"
+    ctx.lineWidth = 1.9
     ctx.beginPath()
-    ctx.ellipse(plX + ox, plY + oy, 1.8, 1.1, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = "#4d2b15"
-    ctx.fillRect(plX + ox - 0.5, plY + oy - 0.4, 1, 1)
+    ctx.ellipse(plX, plY - 0.2, 2.8, 1.4, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = "#f7e3b5"
+    ctx.fillRect(plX - 2.2, plY - 1.0, 1, 0.8)
+    ctx.fillRect(plX + 1.2, plY - 0.8, 1, 0.8)
+  } else {
+    // 3 golden-brown cookies with chocolate chips (or lokum on variant 2)
+    const treats = [
+      [-2.0, -0.6],
+      [1.7, -0.7],
+      [0.0, 0.8],
+    ]
+    for (let i = 0; i < treats.length; i++) {
+      const [ox, oy] = treats[i]
+      ctx.fillStyle = variant === 2 ? (i === 1 ? "#e07b8a" : "#e5c26b") : "#c98b44"
+      ctx.beginPath()
+      ctx.ellipse(plX + ox, plY + oy, 1.8, 1.1, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = variant === 2 ? "#ffffff" : "#4d2b15"
+      ctx.fillRect(plX + ox - 0.5, plY + oy - 0.4, 1, 1)
+    }
   }
 
-  // Two Turkish tulip tea glasses (ince belli çay bardağı) on tiny saucers
+  // Two pinched Turkish tulip tea glasses (ince belli çay bardağı) on saucers with steam
   const cups = [
-    [bx + 5.5, by - h - 1.5],
-    [bx + 1.5, by - h + 3.2],
+    [bx + 6.4, by - h - 1.4],
+    [bx + 2.8, by - h + 3.4],
   ]
   for (let i = 0; i < cups.length; i++) {
     const [gx, gy] = cups[i]
     // Tiny saucer
-    ctx.fillStyle = "#eae6de"
+    ctx.fillStyle = "#f0ebe1"
     ctx.strokeStyle = "#8a909c"
     ctx.lineWidth = 0.6
     ctx.beginPath()
-    ctx.ellipse(gx, gy, 2.8, 1.4, 0, 0, Math.PI * 2)
+    ctx.ellipse(gx, gy, 3.0, 1.5, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.stroke()
-    // Amber-red Turkish tea inside tulip glass
-    ctx.fillStyle = "#a82814"
+    // Pinched amber-ruby tulip tea glass
+    ctx.fillStyle = "#b83214"
     ctx.strokeStyle = OUTLINE
     ctx.lineWidth = 0.7
-    ctx.fillRect(gx - 1.4, gy - 4.2, 2.8, 4.0)
-    ctx.strokeRect(gx - 1.4, gy - 4.2, 2.8, 4.0)
-    ctx.fillStyle = "rgba(255, 255, 255, 0.55)"
-    ctx.fillRect(gx - 1.0, gy - 4.0, 0.8, 3.2)
-    // Tiny faint steam dot
-    const sp = (time * 0.8 + col + row + i * 0.5) % 1
-    ctx.fillStyle = `rgba(245, 248, 255, ${(Math.sin(sp * Math.PI) * 0.4).toFixed(2)})`
-    ctx.fillRect(gx - 0.5 + Math.sin(time * 3 + i) * 0.8, gy - 5.5 - sp * 5, 1.2, 1.2)
+    ctx.beginPath()
+    ctx.moveTo(gx - 1.6, gy - 4.4)
+    ctx.quadraticCurveTo(gx - 0.9, gy - 2.2, gx - 1.7, gy - 0.2)
+    ctx.lineTo(gx + 1.7, gy - 0.2)
+    ctx.quadraticCurveTo(gx + 0.9, gy - 2.2, gx + 1.6, gy - 4.4)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    // Glass glint
+    ctx.fillStyle = "rgba(255, 240, 210, 0.7)"
+    ctx.fillRect(gx - 0.9, gy - 4.0, 0.7, 3.0)
+    // Rising warm steam pixel
+    const sp = (time * 0.85 + col * 0.3 + row * 0.2 + i * 0.5) % 1
+    ctx.fillStyle = `rgba(255, 248, 236, ${(Math.sin(sp * Math.PI) * 0.48).toFixed(2)})`
+    ctx.fillRect(gx - 0.5 + Math.sin(time * 3 + i) * 0.9, gy - 5.8 - sp * 6, 1.3, 1.3)
   }
 }
 

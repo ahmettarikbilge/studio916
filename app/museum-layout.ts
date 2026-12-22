@@ -183,11 +183,15 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
     { col: SAMOVAR.col, row: SAMOVAR.row, kind: "samovar" },
-    { col: 31, row: 7, kind: "bistro" },
-    { col: 30, row: 10, kind: "bistro" },
-    { col: 32, row: 9, kind: "bistro" },
     { col: 31, row: 4, kind: "bistro" },
+    { col: 34, row: 4, kind: "bistro" },
+    { col: 36, row: 5, kind: "bistro" },
     { col: 32, row: 6, kind: "bistro" },
+    { col: 35, row: 7, kind: "bistro" },
+    { col: 31, row: 8, kind: "bistro" },
+    { col: 34, row: 9, kind: "bistro" },
+    { col: 36, row: 10, kind: "bistro" },
+    { col: 30, row: 10, kind: "bistro" },
     { col: 6, row: 6, kind: "hermes" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
