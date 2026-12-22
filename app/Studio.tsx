@@ -408,7 +408,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(Math.abs(x)>52&&Math.abs(x)>Math.abs(y)*1.3){
    skip.current=performance.now()+350;clearTimeout(tap.current);tap.current=0
    setDragY(0)
-   if(x>0&&playing)go(idx)
+   open('');filter('');search('');setCatalogTab(feedTab);setMode('catalog');void loadViews()
   }else{
    setDragY(0)
   }
