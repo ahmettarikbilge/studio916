@@ -4359,13 +4359,13 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             role="dialog"
             aria-modal="true"
             aria-label="Hermes Heykeli"
-            style={{ maxWidth: 460, borderRadius: 22 }}
+            style={{ maxWidth: 460, borderRadius: 22, padding: "20px 24px 26px" }}
             onClick={(ev) => ev.stopPropagation()}
           >
-            <div className="drawerTop">
+            <div className="drawerTop" style={{ padding: "0 0 12px", marginBottom: 14, borderBottom: "1px solid var(--line)" }}>
               <div>
                 <h2>Hermes</h2>
-                <small style={{ color: "var(--gold)", fontSize: 12 }}>
+                <small style={{ color: "var(--gold)", fontSize: 12, marginTop: 3 }}>
                   İletişimin, Ticaretin ve Geçişlerin Habercisi
                 </small>
               </div>
@@ -4373,7 +4373,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                 <X />
               </button>
             </div>
-            <p style={{ lineHeight: 1.65, fontSize: 14.5, color: "#e8e3d8", marginTop: 4 }}>
+            <p style={{ lineHeight: 1.72, fontSize: 14.5, color: "#e8e3d8", margin: 0 }}>
               Antik Yunan mitolojisinde Olympos&apos;un kanatlı sandaletli habercisi <b>Hermes</b>, yalnızca tanrılar
               ile insanlar arasında değil; fikirler, sınırlar ve <b>ticaret</b> yolları arasında da köprü kuran zekâ ve{" "}
               <b>iletişim</b> tanrısıdır. Hızı, çevikliği ve dilin inceliklerine olan hâkimiyetiyle bilginin dolaşımını
