@@ -173,11 +173,11 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
 
   // 4. South & South-West Wing (Görsel İletişim Tasarımı) — interconnected labyrinthine exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
-  for (let r = 21; r <= 25; r++) setWall(14, r, "gorsel")
+  for (let r = 22; r <= 25; r++) setWall(14, r, "gorsel")
   for (let c = 5; c <= 14; c++) setWall(c, 25, "gorsel")
   for (let r = 25; r <= 30; r++) setWall(5, r, "gorsel")
   for (let c = 5; c <= 12; c++) setWall(c, 30, "gorsel")
-  for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
+  for (let c = 18; c <= 28; c++) setWall(c, 24, "gorsel")
   for (let r = 24; r <= 29; r++) setWall(24, r, "gorsel")
   for (let c = 16; c <= 24; c++) setWall(c, 29, "gorsel")
   for (let r = 19; r <= 20; r++) setWall(23, r, "gorsel")
