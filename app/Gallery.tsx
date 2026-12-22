@@ -2480,9 +2480,33 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const [reelHeartBurst, setReelHeartBurst] = useState(0)
   const [reelLikedIds, setReelLikedIds] = useState<string[]>([])
   const [reelDragX, setReelDragX] = useState(0)
-  const reelSwipeRef = useRef({ active: false, x0: 0, y0: 0, swiped: false })
+  const [reelDragY, setReelDragY] = useState(0)
+  const reelSwipeRef = useRef({ active: false, x0: 0, y0: 0, t0: 0, axis: "" as "" | "x" | "y" })
+  const reelWheelRef = useRef(0)
   const reelAudioTimerRef = useRef(0)
   const reelHeartTimerRef = useRef(0)
+  const exhibitedSlots = useMemo(() => map.slots.filter((sl) => Boolean(sl.show)), [map.slots])
+
+  function stepReel(delta: number) {
+    if (!selected || !exhibitedSlots.length) return
+    const curIdx = exhibitedSlots.findIndex((sl) => sl.index === selected.index)
+    const nextIdx = curIdx >= 0 ? (curIdx + delta + exhibitedSlots.length) % exhibitedSlots.length : 0
+    const nextSlot = exhibitedSlots[nextIdx]
+    if (!nextSlot || !nextSlot.show) return
+    setReelCommentsOpen(false)
+    setReelInfoOpen(false)
+    setReelDragX(0)
+    setReelDragY(0)
+    setSelected(nextSlot)
+    const v = reelVideoRef.current
+    if (v) {
+      const nextSrc = urlFor(nextSlot.show, 1)
+      v.poster = urlFor(nextSlot.show, 0)
+      if (v.getAttribute("src") !== nextSrc) v.src = nextSrc
+      v.muted = reelMuted
+      v.play().catch(() => {})
+    }
+  }
   const [reelMuted, setReelMuted] = useState(false)
   const [reelPaused, setReelPaused] = useState(false)
   const reelVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -2910,6 +2934,18 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
         if (ev.key === "0") {
           ev.preventDefault()
           zoomRef.current = 1.05
+          return
+        }
+      }
+      if (selected) {
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault()
+          stepReel(1)
+          return
+        }
+        if (ev.key === "ArrowUp") {
+          ev.preventDefault()
+          stepReel(-1)
           return
         }
       }
@@ -4146,6 +4182,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             setReelCommentsOpen(false)
             setReelInfoOpen(false)
             setReelDragX(0)
+            setReelDragY(0)
             setSelected(null)
           }}
         >
@@ -4154,22 +4191,35 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
-            style={reelDragX !== 0 ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" } : undefined}
+            style={
+              reelDragX !== 0 || reelDragY !== 0
+                ? { transform: `translate3d(${reelDragX}px, ${reelDragY}px, 0)`, transition: "none" }
+                : undefined
+            }
             onClick={(ev) => ev.stopPropagation()}
+            onWheel={(ev) => {
+              if (!selected.show || Math.abs(ev.deltaY) < 6) return
+              const now = performance.now()
+              if (now < reelWheelRef.current) return
+              reelWheelRef.current = now + 380
+              stepReel(Math.sign(ev.deltaY))
+            }}
             onPointerDown={(ev) => {
               if (!ev.isPrimary || (ev.target as Element).closest("button")) return
-              reelSwipeRef.current = { active: true, x0: ev.clientX, y0: ev.clientY, swiped: false }
+              reelSwipeRef.current = { active: true, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), axis: "" }
             }}
             onPointerMove={(ev) => {
               const sw = reelSwipeRef.current
               if (!sw.active || !ev.isPrimary) return
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
-              if (!sw.swiped && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-                sw.swiped = true
+              if (!sw.axis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+                sw.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y"
               }
-              if (sw.swiped) {
+              if (sw.axis === "x") {
                 setReelDragX(dx)
+              } else if (sw.axis === "y" && selected.show) {
+                setReelDragY(dy * 0.55)
               }
             }}
             onPointerUp={(ev) => {
@@ -4178,18 +4228,28 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               sw.active = false
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
-              if (sw.swiped && Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+              const dt = Math.max(1, performance.now() - sw.t0)
+              if (sw.axis === "x" && Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.1) {
                 setReelCommentsOpen(false)
                 setReelInfoOpen(false)
                 setReelDragX(0)
+                setReelDragY(0)
                 setSelected(null)
+              } else if (
+                sw.axis === "y" &&
+                selected.show &&
+                (Math.abs(dy) > 58 || (Math.abs(dy) > 26 && Math.abs(dy) / dt > 0.35))
+              ) {
+                stepReel(dy < 0 ? 1 : -1)
               } else {
                 setReelDragX(0)
+                setReelDragY(0)
               }
             }}
             onPointerCancel={() => {
               reelSwipeRef.current.active = false
               setReelDragX(0)
+              setReelDragY(0)
             }}
           >
             {selected.show ? (
@@ -4230,7 +4290,6 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                   <>
                     <video
                       ref={reelVideoRef}
-                      key={show.id}
                       className="reelVideo"
                       src={urlFor(show, 1)}
                       poster={urlFor(show, 0)}
