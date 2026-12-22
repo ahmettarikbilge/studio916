@@ -2572,6 +2572,8 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const [reelLikedIds, setReelLikedIds] = useState<string[]>([])
   const [reelDragX, setReelDragX] = useState(0)
   const [reelDragY, setReelDragY] = useState(0)
+  const [reelElapsed, setReelElapsed] = useState(0)
+  const [reelDuration, setReelDuration] = useState(0)
   const [reelLeaving, setReelLeaving] = useState<{
     key: string
     poster: string
@@ -2622,6 +2624,8 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
     setReelInfoOpen(false)
     setReelDragX(0)
     setReelDragY(0)
+    setReelElapsed(0)
+    setReelDuration(0)
     setSelected(nextSlot)
     const v = reelVideoRef.current
     if (v) {
@@ -4426,7 +4430,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               stepReel(Math.sign(ev.deltaY), 0)
             }}
             onPointerDown={(ev) => {
-              if (!ev.isPrimary || (ev.target as Element).closest("button")) return
+              if (!ev.isPrimary || (ev.target as Element).closest("button,.scrubWrap")) return
               reelSwipeRef.current = { active: true, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), axis: "" }
             }}
             onPointerMove={(ev) => {
@@ -4567,6 +4571,13 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                       playsInline
                       muted={reelMuted}
                       loop
+                      onLoadedMetadata={(ev) => {
+                        setReelDuration(ev.currentTarget.duration || 0)
+                        setReelElapsed(0)
+                      }}
+                      onTimeUpdate={(ev) => {
+                        setReelElapsed(ev.currentTarget.currentTime || 0)
+                      }}
                       onPlay={() => {
                         setReelPaused(false)
                         fetch("/api/views", {
@@ -4665,6 +4676,48 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                         creatorsLabel.toLocaleLowerCase("tr-TR") !== show.title.toLocaleLowerCase("tr-TR") && (
                           <div className="reelAuthor">{creatorsLabel}</div>
                         )}
+                    </div>
+                    <div
+                      className="scrubWrap reelScrub"
+                      role="slider"
+                      aria-label="Video ilerleme çubuğu"
+                      aria-valuemin={0}
+                      aria-valuemax={Math.round(reelDuration)}
+                      aria-valuenow={Math.round(reelElapsed)}
+                      onPointerDown={(ev) => {
+                        ev.stopPropagation()
+                        try {
+                          ev.currentTarget.setPointerCapture(ev.pointerId)
+                        } catch {}
+                        const v = reelVideoRef.current
+                        if (!v || !reelDuration) return
+                        const rect = ev.currentTarget.getBoundingClientRect()
+                        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)))
+                        v.currentTime = ratio * reelDuration
+                        setReelElapsed(ratio * reelDuration)
+                      }}
+                      onPointerMove={(ev) => {
+                        if (!(ev.buttons || ev.pointerType === "touch")) return
+                        ev.stopPropagation()
+                        const v = reelVideoRef.current
+                        if (!v || !reelDuration) return
+                        const rect = ev.currentTarget.getBoundingClientRect()
+                        const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)))
+                        v.currentTime = ratio * reelDuration
+                        setReelElapsed(ratio * reelDuration)
+                      }}
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
+                      <div className="scrubTrack">
+                        <div
+                          className="scrubFill"
+                          style={{
+                            width: `${reelDuration > 0 ? Math.min(100, (reelElapsed / reelDuration) * 100) : 0}%`,
+                          }}
+                        >
+                          <span className="scrubThumb" />
+                        </div>
+                      </div>
                     </div>
                   </>
                 )
