@@ -3185,7 +3185,7 @@ export function Gallery({
       const p = playerRef.current
       const prevCol = p.col
       const prevRow = p.row
-      const speed = 3.6
+      const speed = 4.8
       let walking = false
 
       const keys = keysRef.current

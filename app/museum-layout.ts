@@ -1,7 +1,7 @@
 import type { Show } from "./model"
 
-export const COLS = 44
-export const ROWS = 34
+export const COLS = 37
+export const ROWS = 26
 export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
@@ -122,7 +122,7 @@ export type MuseumMap = {
 
 function wingAt(col: number, row: number): WingId {
   if (col >= 11 && col <= 22 && row >= 10 && row <= 18) return "atrium"
-  if (row >= 19 && col <= 29) return "gorsel"
+  if (row >= 19 && col <= 24) return "gorsel"
   if (col <= 16) return "medya"
   return "halkla"
 }
@@ -163,44 +163,40 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   for (let r = 13; r <= 17; r++) setWall(4, r, "medya")
   for (let c = 4; c <= 7; c++) setWall(c, 17, "medya")
 
-  // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — wide interconnected L-corridor + East exhibition halls
-  for (let c = 23; c <= 29; c++) setWall(c, 5, "halkla")
+  // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — compact tea lounge + open east exhibition halls
+  for (let c = 23; c <= 28; c++) setWall(c, 5, "halkla")
   for (let r = 5; r <= 9; r++) setWall(28, r, "halkla")
-  for (let c = 26; c <= 43; c++) setWall(c, 13, "halkla")
-  for (let c = 31; c <= 43; c++) setWall(c, 18, "halkla")
-  for (let c = 31; c <= 43; c++) setWall(c, 24, "halkla")
-  for (let c = 31; c <= 43; c++) setWall(c, 29, "halkla")
+  for (let c = 26; c <= 36; c++) setWall(c, 12, "halkla")
+  for (let c = 31; c <= 36; c++) setWall(c, 16, "halkla")
+  for (let c = 26; c <= 36; c++) setWall(c, 20, "halkla")
+  for (let c = 26; c <= 36; c++) setWall(c, 24, "halkla")
 
-  // 4. South & South-West Wing (Görsel İletişim Tasarımı) — interconnected labyrinthine exhibition halls
+  // 4. South & South-West Wing (Görsel İletişim Tasarımı) — compact labyrinthine exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
-  for (let r = 22; r <= 25; r++) setWall(14, r, "gorsel")
-  for (let c = 5; c <= 14; c++) setWall(c, 25, "gorsel")
-  for (let r = 25; r <= 30; r++) setWall(5, r, "gorsel")
-  for (let c = 5; c <= 12; c++) setWall(c, 30, "gorsel")
-  for (let c = 18; c <= 28; c++) setWall(c, 24, "gorsel")
-  for (let r = 24; r <= 29; r++) setWall(24, r, "gorsel")
-  for (let c = 16; c <= 24; c++) setWall(c, 29, "gorsel")
+  for (let r = 22; r <= 24; r++) setWall(14, r, "gorsel")
+  for (let c = 4; c <= 14; c++) setWall(c, 24, "gorsel")
+  for (let c = 18; c <= 23; c++) setWall(c, 23, "gorsel")
   for (let r = 19; r <= 20; r++) setWall(23, r, "gorsel")
 
   // Ceremonial Flagpoles side-by-side in Center Atrium
   // + Compact 3x2 Rectangular Display Table with 3D Sutluce Campus Model in North Plaza (col 16..18, row 4..5)
-  // + Red Vintage Mailbox with Messenger Pigeon at Green/Red Junction (col 26, row 17)
-  // + Exhibition Reception Lounge in NE Red Wing: 1x1 Samovar table at (29, 6) + 3 round white-cloth bistro tables
+  // + Red Vintage Mailbox with Messenger Pigeon at Green/Red Junction (col 28, row 18)
+  // + Exhibition Reception Lounge in NE Red Wing: 1x1 Samovar table at (29, 6) + 9 bistro tables
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-tr" },
     { col: 16, row: 13, kind: "flag-itu" },
     { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
     { col: SAMOVAR.col, row: SAMOVAR.row, kind: "samovar" },
-    { col: 31, row: 4, kind: "bistro" },
-    { col: 34, row: 4, kind: "bistro" },
-    { col: 36, row: 5, kind: "bistro" },
-    { col: 32, row: 6, kind: "bistro" },
-    { col: 35, row: 7, kind: "bistro" },
-    { col: 31, row: 8, kind: "bistro" },
-    { col: 34, row: 9, kind: "bistro" },
-    { col: 36, row: 10, kind: "bistro" },
-    { col: 30, row: 10, kind: "bistro" },
+    { col: 31, row: 3, kind: "bistro" },
+    { col: 34, row: 3, kind: "bistro" },
+    { col: 32, row: 5, kind: "bistro" },
+    { col: 35, row: 5, kind: "bistro" },
+    { col: 31, row: 7, kind: "bistro" },
+    { col: 34, row: 7, kind: "bistro" },
+    { col: 30, row: 9, kind: "bistro" },
+    { col: 33, row: 9, kind: "bistro" },
+    { col: 35, row: 10, kind: "bistro" },
     { col: HERMES.col, row: HERMES.row, kind: "hermes" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
@@ -247,17 +243,36 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     }
   }
 
+  const deptToWing = (dept: string): Exclude<WingId, "atrium"> => {
+    if (dept.includes("Halkla")) return "halkla"
+    if (dept.includes("Görsel")) return "gorsel"
+    return "medya"
+  }
+
+  const wingNeed: Record<Exclude<WingId, "atrium">, number> = { medya: 0, halkla: 0, gorsel: 0 }
+  for (const show of shows) wingNeed[deptToWing(show.dept)]++
+
+  const pickForWing = (wing: Exclude<WingId, "atrium">, minStep: number, minDiag: number) => {
+    const out: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = []
+    for (const cand of candidates) {
+      if (cand.wing !== wing) continue
+      const tooClose = out.some((p) => {
+        if (p.facing === cand.facing && p.facing === "S" && p.row === cand.row && Math.abs(p.col - cand.col) < minStep)
+          return true
+        if (p.facing === cand.facing && p.facing === "E" && p.col === cand.col && Math.abs(p.row - cand.row) < minStep)
+          return true
+        if (Math.hypot(p.col - cand.col, p.row - cand.row) < minDiag) return true
+        return false
+      })
+      if (!tooClose) out.push(cand)
+    }
+    return out
+  }
+
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = []
-  for (const cand of candidates) {
-    const tooClose = rawSlots.some((p) => {
-      if (p.facing === cand.facing && p.facing === "S" && p.row === cand.row && Math.abs(p.col - cand.col) < 3)
-        return true
-      if (p.facing === cand.facing && p.facing === "E" && p.col === cand.col && Math.abs(p.row - cand.row) < 3)
-        return true
-      if (Math.hypot(p.col - cand.col, p.row - cand.row) < 2.2) return true
-      return false
-    })
-    if (!tooClose) rawSlots.push(cand)
+  for (const w of ["medya", "halkla", "gorsel"] as const) {
+    const spacious = pickForWing(w, 3, 2.2)
+    rawSlots.push(...(spacious.length >= wingNeed[w] ? spacious : pickForWing(w, 2, 1.6)))
   }
 
   const shuffleArr = <T,>(arr: T[]): T[] => {
@@ -278,17 +293,11 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     viewRow: s.facing === "S" ? s.row + 1 : s.row,
   }))
 
-  // Randomly distribute artworks across all generously spaced slots in each department wing
+  // Randomly distribute artworks across all well-spaced slots in each department wing
   const byWing: Record<Exclude<WingId, "atrium">, PanelSlot[]> = {
     medya: shuffleArr(slots.filter((s) => s.wing === "medya")),
     halkla: shuffleArr(slots.filter((s) => s.wing === "halkla")),
     gorsel: shuffleArr(slots.filter((s) => s.wing === "gorsel")),
-  }
-
-  const deptToWing = (dept: string): Exclude<WingId, "atrium"> => {
-    if (dept.includes("Halkla")) return "halkla"
-    if (dept.includes("Görsel")) return "gorsel"
-    return "medya"
   }
 
   const placeList = (list: Show[]) => {
