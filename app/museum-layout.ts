@@ -156,11 +156,12 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   for (let c = 10; c <= 14; c++) setWall(c, 19, "gorsel")
   for (let c = 18; c <= 23; c++) setWall(c, 19, "gorsel")
 
-  // 2. North-West Wing (Medya ve İletişim) — wide interconnected L-corridor
+  // 2. North-West Wing (Medya ve İletişim) — interconnected labyrinthine gallery chambers
   for (let c = 0; c <= 6; c++) setWall(c, 5, "medya")
   for (let r = 5; r <= 9; r++) setWall(5, r, "medya")
   for (let c = 4; c <= 10; c++) setWall(c, 13, "medya")
-  for (let c = 2; c <= 7; c++) setWall(c, 17, "medya")
+  for (let r = 13; r <= 17; r++) setWall(4, r, "medya")
+  for (let c = 4; c <= 7; c++) setWall(c, 17, "medya")
 
   // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — wide interconnected L-corridor + East exhibition halls
   for (let c = 23; c <= 29; c++) setWall(c, 5, "halkla")
@@ -170,10 +171,15 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   for (let c = 31; c <= 43; c++) setWall(c, 24, "halkla")
   for (let c = 31; c <= 43; c++) setWall(c, 29, "halkla")
 
-  // 4. South Wing (Görsel İletişim Tasarımı) — wide connected exhibition halls
+  // 4. South & South-West Wing (Görsel İletişim Tasarımı) — interconnected labyrinthine exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
+  for (let r = 21; r <= 25; r++) setWall(14, r, "gorsel")
   for (let c = 5; c <= 14; c++) setWall(c, 25, "gorsel")
+  for (let r = 25; r <= 30; r++) setWall(5, r, "gorsel")
+  for (let c = 5; c <= 12; c++) setWall(c, 30, "gorsel")
   for (let c = 18; c <= 29; c++) setWall(c, 24, "gorsel")
+  for (let r = 24; r <= 29; r++) setWall(24, r, "gorsel")
+  for (let c = 16; c <= 24; c++) setWall(c, 29, "gorsel")
   for (let r = 19; r <= 20; r++) setWall(23, r, "gorsel")
 
   // Ceremonial Flagpoles side-by-side in Center Atrium
