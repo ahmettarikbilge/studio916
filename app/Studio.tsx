@@ -311,7 +311,6 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    if(sheet){if(ev.key==='Escape')open('');return}
    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();move(ev.key==='ArrowDown'?1:-1)}
    if(ev.key==='Escape'&&playing)go(idx)
-   if(ev.key==='ArrowLeft')open('Künye')
    if(ev.code==='Space'&&ev.target===document.body){ev.preventDefault();toggle()}
   }
   window.addEventListener('keydown',key)
@@ -405,7 +404,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(Math.abs(x)>52&&Math.abs(x)>Math.abs(y)*1.3){
    skip.current=performance.now()+350;clearTimeout(tap.current);tap.current=0
    setDragY(0)
-   if(x<0)open('Künye');else if(playing)go(idx)
+   if(x>0&&playing)go(idx)
   }else{
    setDragY(0)
   }

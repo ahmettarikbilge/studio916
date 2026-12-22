@@ -2475,6 +2475,8 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
   const [reelCommentsOpen, setReelCommentsOpen] = useState(false)
+  const [reelDragX, setReelDragX] = useState(0)
+  const reelSwipeRef = useRef({ active: false, x0: 0, y0: 0, swiped: false })
   const [reelMuted, setReelMuted] = useState(false)
   const [reelPaused, setReelPaused] = useState(false)
   const reelVideoRef = useRef<HTMLVideoElement | null>(null)
@@ -4127,9 +4129,10 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
 
       {selected && (
         <div
-          className="shade galleryShade"
+          className="shade galleryShade reelFullShade"
           onClick={() => {
             setReelCommentsOpen(false)
+            setReelDragX(0)
             setSelected(null)
           }}
         >
@@ -4138,7 +4141,42 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
+            style={reelDragX > 0 ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" } : undefined}
             onClick={(ev) => ev.stopPropagation()}
+            onPointerDown={(ev) => {
+              if (!ev.isPrimary || (ev.target as Element).closest("button")) return
+              reelSwipeRef.current = { active: true, x0: ev.clientX, y0: ev.clientY, swiped: false }
+            }}
+            onPointerMove={(ev) => {
+              const sw = reelSwipeRef.current
+              if (!sw.active || !ev.isPrimary) return
+              const dx = ev.clientX - sw.x0
+              const dy = ev.clientY - sw.y0
+              if (!sw.swiped && dx > 12 && dx > Math.abs(dy) * 1.2) {
+                sw.swiped = true
+              }
+              if (sw.swiped) {
+                setReelDragX(Math.max(0, dx))
+              }
+            }}
+            onPointerUp={(ev) => {
+              const sw = reelSwipeRef.current
+              if (!sw.active || !ev.isPrimary) return
+              sw.active = false
+              const dx = ev.clientX - sw.x0
+              const dy = ev.clientY - sw.y0
+              if (sw.swiped && dx > 68 && dx > Math.abs(dy) * 1.1) {
+                setReelCommentsOpen(false)
+                setReelDragX(0)
+                setSelected(null)
+              } else {
+                setReelDragX(0)
+              }
+            }}
+            onPointerCancel={() => {
+              reelSwipeRef.current.active = false
+              setReelDragX(0)
+            }}
           >
             {selected.show ? (
               <>
