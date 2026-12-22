@@ -499,7 +499,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const visible=feed.filter(a=>(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
  const showText=chrome||paused||dragY!==0
  const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
- return mode==='gallery'?<Gallery shows={galleryShows} likeCounts={likeCounts} isAdmin={data.admin} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
+ return mode==='gallery'?<Gallery shows={galleryShows} likeCounts={likeCounts} commentCounts={commentCounts} isAdmin={data.admin} onLikeCountChange={(id,count)=>setLikeCounts(prev=>({...prev,[id]:count}))} onCommentCountChange={(id,count)=>setCommentCounts(prev=>({...prev,[id]:count}))} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
@@ -536,8 +536,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <div className="headerTitle">{s.title}</div>
  </header>
  <div className="rail">
- <button aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/></button>
- <button className="railCountBtn" aria-label="Yorumlar" onClick={()=>open('Yorumlar')}><MessageCircle/>{(commentCounts[s.id]??0)>0&&<span>{commentCounts[s.id]}</span>}</button>
+ <button className="railCountBtn" aria-label="Beğen" aria-pressed={isLiked} onClick={mark}><Heart fill={isLiked?'currentColor':'none'}/>{(likeCounts[s.id]??0)>0&&<span>{formatViews(likeCounts[s.id]??0)}</span>}</button>
+ <button className="railCountBtn" aria-label="Yorumlar" onClick={()=>open('Yorumlar')}><MessageCircle/>{(commentCounts[s.id]??0)>0&&<span>{formatViews(commentCounts[s.id]??0)}</span>}</button>
  <button aria-label="Paylaş" onClick={share}><Send/></button>
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
  </div>

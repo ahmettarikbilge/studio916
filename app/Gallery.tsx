@@ -50,7 +50,10 @@ import { buildMuseumTextures, type MuseumTexturePack } from "./museum-textures"
 type GalleryProps = {
   shows: Show[]
   likeCounts?: Record<string, number>
+  commentCounts?: Record<string, number>
   isAdmin?: boolean
+  onLikeCountChange?: (id: string, count: number) => void
+  onCommentCountChange?: (id: string, count: number) => void
   onWatch: (show: Show, episodeIndex?: number) => void
   onExit: () => void
 }
@@ -2481,11 +2484,21 @@ function drawFootprintTrails(ctx: CanvasRenderingContext2D, prints: FootprintDec
   }
 }
 
-export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }: GalleryProps) {
+export function Gallery({
+  shows,
+  likeCounts,
+  commentCounts,
+  isAdmin = false,
+  onLikeCountChange,
+  onCommentCountChange,
+  onWatch,
+  onExit,
+}: GalleryProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const map = useMemo(() => buildMuseumMap(shows, likeCounts), [shows, likeCounts])
+  const initialLikesRef = useRef(likeCounts)
+  const map = useMemo(() => buildMuseumMap(shows, initialLikesRef.current), [shows])
   const mailboxFootprints = useMemo(() => {
     const p1 = findPath(map.grid, 16.5, 17.5, MAILBOX.viewCol, MAILBOX.viewRow)
     const p2 = findPath(map.grid, 29.5, 9.5, MAILBOX.col - 1, MAILBOX.row)
@@ -4542,6 +4555,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                   try {
                     localStorage.setItem("916-likes", JSON.stringify(next))
                   } catch {}
+                  onLikeCountChange?.(show.id, Math.max(0, (likeCounts?.[show.id] ?? 0) + delta))
                   if (!has) {
                     setReelHeartBurst(Date.now())
                     clearTimeout(reelHeartTimerRef.current)
@@ -4551,7 +4565,12 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ id: show.id, delta }),
-                  }).catch(() => {})
+                  })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((j: { id?: string; count?: number } | null) => {
+                      if (j?.id && typeof j.count === "number") onLikeCountChange?.(j.id, j.count)
+                    })
+                    .catch(() => {})
                 }
                 const shareReel = async () => {
                   const url = `${location.origin}/?dizi=${show.id}`
@@ -4640,14 +4659,17 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                     <div className="rail reelRail">
                       <button
                         type="button"
+                        className="railCountBtn"
                         aria-label="Beğen"
                         aria-pressed={isReelLiked}
                         onClick={() => void toggleReelLike()}
                       >
                         <Heart fill={isReelLiked ? "currentColor" : "none"} />
+                        {(likeCounts?.[show.id] ?? 0) > 0 && <span>{likeCounts?.[show.id]}</span>}
                       </button>
                       <button
                         type="button"
+                        className="railCountBtn"
                         aria-label="Yorumlar"
                         onClick={() => {
                           reelVideoRef.current?.pause()
@@ -4655,6 +4677,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                         }}
                       >
                         <MessageCircle />
+                        {(commentCounts?.[show.id] ?? 0) > 0 && <span>{commentCounts?.[show.id]}</span>}
                       </button>
                       <button type="button" aria-label="Paylaş" onClick={() => void shareReel()}>
                         <Send />
@@ -4799,6 +4822,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
           projectId={selected.show.id}
           title={selected.show.title}
           isAdmin={isAdmin}
+          onCountChange={onCommentCountChange}
           onClose={() => {
             setReelCommentsOpen(false)
             reelVideoRef.current?.play().catch(() => {})
