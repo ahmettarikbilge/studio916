@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Compass, CornerDownRight, Film, Heart, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Coffee, Compass, CornerDownRight, Film, Heart, Info, Mail, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
   return (
@@ -31,6 +31,7 @@ import {
   COLS,
   MAILBOX,
   ROWS,
+  SAMOVAR,
   SPAWN,
   TILE_W,
   WALL_H,
@@ -562,6 +563,7 @@ function drawAvatarSprite(
   pose: AvatarPose,
   walkPhase: number,
   time: number,
+  tea?: { sipsLeft: number; sipping: number; toastText: string; toastAlpha: number },
 ) {
   const isBack = facing === "ne" || facing === "nw"
   const sheet = isBack ? backSheet : frontSheet
@@ -606,7 +608,7 @@ function drawAvatarSprite(
   ctx.restore()
 
   // Subtle pixel thought bubble while admiring a painting in front of a wall
-  if (pose === "think") {
+  if (pose === "think" && !(tea && tea.toastAlpha > 0.05)) {
     const floatY = Math.sin(time * 2.6) * 2
     const bx = 14
     const by = -62 + floatY
@@ -629,6 +631,95 @@ function drawAvatarSprite(
       ctx.fillStyle = i === activeDot ? "#c48c2c" : "#5e6573"
       ctx.fillRect(bx + 4 + i * 5, by - 2, 2.5, 2.5)
     }
+  }
+
+  // Pixel-art Turkish tea glass (ince belli bardak) held by the player with sipping animation & steam
+  if (tea && tea.sipsLeft > 0) {
+    const sipLift = tea.sipping > 0 ? Math.sin(Math.min(1, tea.sipping / 1.45) * Math.PI) : 0
+    const walkBob = pose === "walk" ? Math.abs(Math.sin(walkPhase)) * 1.4 : 0
+    const gx = Math.round(flip * (isBack ? 8 : 9) - flip * sipLift * 3.5)
+    const gy = Math.round(-30 - walkBob - sipLift * 12)
+
+    ctx.save()
+    ctx.translate(gx, gy)
+    if (sipLift > 0.05) ctx.rotate(-flip * sipLift * 0.42)
+    // Tiny white saucer
+    ctx.fillStyle = "#f2eee6"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.9
+    ctx.beginPath()
+    ctx.ellipse(0, 3.8, 4.4, 1.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    // Ince belli glass silhouette
+    ctx.fillStyle = "rgba(230, 240, 250, 0.78)"
+    ctx.beginPath()
+    ctx.moveTo(-2.6, -4.4)
+    ctx.quadraticCurveTo(-1.5, -1.2, -2.8, 2.6)
+    ctx.lineTo(2.8, 2.6)
+    ctx.quadraticCurveTo(1.5, -1.2, 2.6, -4.4)
+    ctx.closePath()
+    ctx.fill()
+    // Rich amber-ruby Turkish tea fill (scales with sips left)
+    const fillFrac = Math.max(0.25, tea.sipsLeft / 4)
+    const teaTop = 2.2 - fillFrac * 5.4
+    ctx.fillStyle = "#b83a14"
+    ctx.beginPath()
+    ctx.moveTo(-2.0, teaTop)
+    ctx.quadraticCurveTo(-1.4, (teaTop + 2.4) / 2, -2.4, 2.4)
+    ctx.lineTo(2.4, 2.4)
+    ctx.quadraticCurveTo(1.4, (teaTop + 2.4) / 2, 2.0, teaTop)
+    ctx.closePath()
+    ctx.fill()
+    // Highlight glint + crisp outline
+    ctx.fillStyle = "#ffd192"
+    ctx.fillRect(-1.2, teaTop + 0.5, 0.9, Math.max(1, 1.6 - teaTop))
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 0.9
+    ctx.beginPath()
+    ctx.moveTo(-2.6, -4.4)
+    ctx.quadraticCurveTo(-1.5, -1.2, -2.8, 2.6)
+    ctx.lineTo(2.8, 2.6)
+    ctx.quadraticCurveTo(1.5, -1.2, 2.6, -4.4)
+    ctx.closePath()
+    ctx.stroke()
+    ctx.restore()
+
+    // Gentle rising hot-tea steam wisps
+    for (let i = 0; i < 2; i++) {
+      const ph = (time * 1.15 + i * 0.5) % 1
+      const stX = gx + Math.sin(time * 4 + i * 2.5) * 1.6
+      const stY = gy - 6 - ph * 10
+      const stA = Math.sin(ph * Math.PI) * 0.55
+      ctx.fillStyle = `rgba(255, 248, 235, ${stA.toFixed(2)})`
+      ctx.beginPath()
+      ctx.arc(stX, stY, 1.1 + ph * 1.2, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  // Cozy floating tea speech pill ("Afiyet olsun", "Oh, mis gibi!" etc.)
+  if (tea && tea.toastAlpha > 0.04 && tea.toastText) {
+    ctx.save()
+    ctx.globalAlpha = Math.min(1, tea.toastAlpha)
+    ctx.font = "600 9.5px -apple-system, BlinkMacSystemFont, sans-serif"
+    const tw = ctx.measureText(tea.toastText).width
+    const bw = Math.round(tw + 14)
+    const bh = 16
+    const bx = Math.round(-bw / 2)
+    const by = Math.round(-76 - (1 - Math.min(1, tea.toastAlpha)) * 6)
+    ctx.fillStyle = "#fffaf0"
+    ctx.strokeStyle = OUTLINE
+    ctx.lineWidth = 1.3
+    ctx.beginPath()
+    ctx.roundRect(bx, by, bw, bh, 7)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = "#2b1d12"
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    ctx.fillText(tea.toastText, 0, by + bh / 2 + 0.5)
+    ctx.restore()
   }
 
   ctx.restore()
@@ -1380,7 +1471,13 @@ function drawMailboxWithPigeon(
   return { cx: bx + 2, cy: by - 28, rx: 28, ry: 34 }
 }
 
-function drawSamovarTable(ctx: CanvasRenderingContext2D, col: number, row: number, time: number) {
+function drawSamovarTable(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  row: number,
+  highlighted: boolean,
+  time: number,
+): MailboxHit {
   // 1x1 square white-cloth reception table with boiling 2-tap cylindrical semaver, teapot, sugar, coffee & stacked cups
   const inset = 0.08
   const c0 = col + inset
@@ -1583,6 +1680,20 @@ function drawSamovarTable(ctx: CanvasRenderingContext2D, col: number, row: numbe
   ctx.fillStyle = "#ffffff"
   ctx.fillRect(sugX - 2, sugY - 2, 1.8, 1.8)
   ctx.fillRect(sugX + 0.2, sugY - 2.2, 1.8, 1.8)
+
+  if (highlighted) {
+    ctx.strokeStyle = "#ffd192"
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(tN.x, tN.y - 1)
+    ctx.lineTo(tE.x + 1, tE.y)
+    ctx.lineTo(tS.x, tS.y + 1)
+    ctx.lineTo(tW.x - 1, tW.y)
+    ctx.closePath()
+    ctx.stroke()
+  }
+
+  return { cx, cy: cy - 10, rx: 28, ry: 34 }
 }
 
 function drawBistroTable(ctx: CanvasRenderingContext2D, col: number, row: number, time: number) {
@@ -2165,6 +2276,7 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
     path: [] as { col: number; row: number }[],
     pendingSlot: null as PanelSlot | null,
     pendingMailbox: false,
+    pendingSamovar: false,
     targetMarker: null as { col: number; row: number; ttl: number } | null,
   })
   const cameraRef = useRef({
@@ -2192,6 +2304,16 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
   const mailboxHitRef = useRef<MailboxHit | null>(null)
   const hoverMailboxRef = useRef(false)
   const nearMailboxRef = useRef(false)
+  const samovarHitRef = useRef<MailboxHit | null>(null)
+  const hoverSamovarRef = useRef(false)
+  const nearSamovarRef = useRef(false)
+  const teaRef = useRef({
+    sipsLeft: 0,
+    sipping: 0,
+    autoSipCooldown: 0,
+    toastText: "",
+    toastTtl: 0,
+  })
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const frontAvatarRef = useRef<HTMLImageElement | null>(null)
   const backAvatarRef = useRef<HTMLImageElement | null>(null)
@@ -2221,6 +2343,9 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
   const [hoveredSlot, setHoveredSlot] = useState<PanelSlot | null>(null)
   const [hoverMailbox, setHoverMailbox] = useState(false)
   const [nearMailbox, setNearMailbox] = useState(false)
+  const [hoverSamovar, setHoverSamovar] = useState(false)
+  const [nearSamovar, setNearSamovar] = useState(false)
+  const [hasTea, setHasTea] = useState(false)
   const [mailboxOpen, setMailboxOpen] = useState(false)
   const [notes, setNotes] = useState<GuestbookNote[]>([])
   const [notesLoading, setNotesLoading] = useState(false)
@@ -2572,6 +2697,37 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
     }
   }, [shows])
 
+  function takeOrSipTea() {
+    const tea = teaRef.current
+    const p = playerRef.current
+    if (nearSamovarRef.current) {
+      p.facing = "ne"
+    }
+    if (tea.sipsLeft <= 0) {
+      tea.sipsLeft = 4
+      tea.sipping = 1.45
+      tea.autoSipCooldown = 6.5
+      tea.toastText = "Afiyet olsun ☕"
+      tea.toastTtl = 2.4
+      setHasTea(true)
+    } else if (nearSamovarRef.current && tea.sipsLeft <= 1) {
+      tea.sipsLeft = 4
+      tea.sipping = 1.45
+      tea.autoSipCooldown = 6.5
+      tea.toastText = "Çay tazelendi ☕"
+      tea.toastTtl = 2.2
+      setHasTea(true)
+    } else {
+      tea.sipsLeft = Math.max(0, tea.sipsLeft - 1)
+      tea.sipping = 1.45
+      tea.autoSipCooldown = 6.5
+      const lines = ["Oh, mis gibi!", "Taze demlenmiş ☕", "Bir yudum daha..."]
+      tea.toastText = tea.sipsLeft === 0 ? "Eline sağlık ☕" : lines[tea.sipsLeft % lines.length]
+      tea.toastTtl = 2.0
+      if (tea.sipsLeft === 0) setHasTea(false)
+    }
+  }
+
   useEffect(() => {
     const down = (ev: KeyboardEvent) => {
       if (ev.key === "Escape") {
@@ -2611,6 +2767,9 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
         if (nearMailbox) {
           ev.preventDefault()
           openMailbox()
+        } else if (nearSamovar) {
+          ev.preventDefault()
+          takeOrSipTea()
         } else if (nearby) {
           ev.preventDefault()
           setSelected(nearby)
@@ -2624,7 +2783,7 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [mailboxOpen, nearMailbox, nearby, onExit, selected])
+  }, [mailboxOpen, nearMailbox, nearSamovar, nearby, onExit, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -2764,6 +2923,9 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
           } else if (p.path.length === 0 && p.pendingMailbox) {
             p.pendingMailbox = false
             openMailbox()
+          } else if (p.path.length === 0 && p.pendingSamovar) {
+            p.pendingSamovar = false
+            takeOrSipTea()
           }
         } else {
           p.col += (dx / dist) * speed * dt
@@ -2808,6 +2970,28 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
       if (p.targetMarker) {
         p.targetMarker.ttl -= dt
         if (p.targetMarker.ttl <= 0) p.targetMarker = null
+      }
+
+      // Tea sipping & cozy toast timers
+      const teaState = teaRef.current
+      if (teaState.sipping > 0) {
+        teaState.sipping = Math.max(0, teaState.sipping - dt)
+      }
+      if (teaState.toastTtl > 0) {
+        teaState.toastTtl = Math.max(0, teaState.toastTtl - dt)
+      }
+      if (teaState.sipsLeft > 0 && !isMoving && teaState.sipping <= 0) {
+        teaState.autoSipCooldown -= dt
+        if (teaState.autoSipCooldown <= 0) {
+          teaState.sipsLeft -= 1
+          teaState.sipping = 1.45
+          teaState.autoSipCooldown = 7.0
+          if (teaState.sipsLeft <= 0) {
+            teaState.toastText = "Çay bitti ☕"
+            teaState.toastTtl = 1.9
+            setHasTea(false)
+          }
+        }
       }
 
       // Calm, rotating museum choreography for the 24 anonymous faculty & leadership visitors:
@@ -3025,6 +3209,10 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
         const isNearMb = mbDist < 2.2
         nearMailboxRef.current = isNearMb
         setNearMailbox((prev) => (prev === isNearMb ? prev : isNearMb))
+        const smDist = Math.hypot(p.col - (SAMOVAR.col + 0.5), p.row - (SAMOVAR.row + 0.5))
+        const isNearSm = smDist < 2.15
+        nearSamovarRef.current = isNearSm
+        setNearSamovar((prev) => (prev === isNearSm ? prev : isNearSm))
       }
 
       // Render crisp HD-2D museum scene
@@ -3124,7 +3312,13 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
               t,
             )
           } else if (kind === "samovar") {
-            drawSamovarTable(ctx, c, r, t)
+            samovarHitRef.current = drawSamovarTable(
+              ctx,
+              c,
+              r,
+              hoverSamovarRef.current || nearSamovarRef.current,
+              t,
+            )
           } else if (kind === "bistro") {
             drawBistroTable(ctx, c, r, t)
           } else if (kind === "hermes") {
@@ -3160,6 +3354,12 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
                 pose,
                 walkPhase,
                 t,
+                {
+                  sipsLeft: teaRef.current.sipsLeft,
+                  sipping: teaRef.current.sipping,
+                  toastText: teaRef.current.toastText,
+                  toastAlpha: Math.min(1, teaRef.current.toastTtl / 0.6),
+                },
               )
             } else if (actor.npc) {
               const npc = actor.npc
@@ -3236,17 +3436,25 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
     return null
   }
 
-  function walkTo(goalCol: number, goalRow: number, slot: PanelSlot | null = null, toMailbox = false) {
+  function walkTo(
+    goalCol: number,
+    goalRow: number,
+    slot: PanelSlot | null = null,
+    toMailbox = false,
+    toSamovar = false,
+  ) {
     const p = playerRef.current
     const path = findPath(map.grid, p.col, p.row, goalCol, goalRow)
     if (path.length === 0) {
       if (slot) setSelected(slot)
       else if (toMailbox) openMailbox()
+      else if (toSamovar) takeOrSipTea()
       return
     }
     p.path = path
     p.pendingSlot = slot
     p.pendingMailbox = toMailbox
+    p.pendingSamovar = toSamovar
     const end = path[path.length - 1]
     p.targetMarker = { col: end.col, row: end.row, ttl: 1.1 }
   }
@@ -3256,12 +3464,24 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
     return Boolean(mb && Math.abs(wx - mb.cx) <= mb.rx && Math.abs(wy - mb.cy) <= mb.ry)
   }
 
+  function isHitSamovar(wx: number, wy: number) {
+    const sm = samovarHitRef.current
+    return Boolean(sm && Math.abs(wx - sm.cx) <= sm.rx && Math.abs(wy - sm.cy) <= sm.ry)
+  }
+
   function handleTapAt(wx: number, wy: number) {
     if (isHitMailbox(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (MAILBOX.col + 0.5), p.row - (MAILBOX.row + 0.5))
       if (dist < 2.2) openMailbox()
-      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true)
+      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true, false)
+      return
+    }
+    if (isHitSamovar(wx, wy)) {
+      const p = playerRef.current
+      const dist = Math.hypot(p.col - (SAMOVAR.col + 0.5), p.row - (SAMOVAR.row + 0.5))
+      if (dist < 2.15) takeOrSipTea()
+      else walkTo(SAMOVAR.viewCol, SAMOVAR.viewRow, null, false, true)
       return
     }
     const hit = findHitSlot(wx, wy)
@@ -3353,6 +3573,7 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
         p.path = []
         p.pendingSlot = null
         p.pendingMailbox = false
+        p.pendingSamovar = false
         p.targetMarker = null
       }
       if (js.active) {
@@ -3373,7 +3594,12 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
       hoverMailboxRef.current = mbHit
       setHoverMailbox(mbHit)
     }
-    const hit = mbHit ? null : findHitSlot(wx, wy)
+    const smHit = mbHit ? false : isHitSamovar(wx, wy)
+    if (hoverSamovarRef.current !== smHit) {
+      hoverSamovarRef.current = smHit
+      setHoverSamovar(smHit)
+    }
+    const hit = mbHit || smHit ? null : findHitSlot(wx, wy)
     const id = hit ? hit.index : null
     if (hoverIdRef.current !== id) {
       hoverIdRef.current = id
@@ -3511,7 +3737,7 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
       <canvas
         ref={canvasRef}
         className="galleryCanvas"
-        style={{ cursor: hoveredSlot || hoverMailbox ? "pointer" : "crosshair" }}
+        style={{ cursor: hoveredSlot || hoverMailbox || hoverSamovar ? "pointer" : "crosshair" }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -3536,13 +3762,20 @@ export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
         </div>
       </div>
 
-      {(nearMailbox || nearby) && (
+      {(nearMailbox || nearSamovar || nearby) && (
         <div className="galleryBottom">
           {nearMailbox ? (
             <button type="button" className="primary galleryPrompt" onClick={openMailbox}>
               <Mail size={18} />
               <span>
                 <b>Hatıra Defteri</b> · Not Bırak
+              </span>
+            </button>
+          ) : nearSamovar ? (
+            <button type="button" className="primary galleryPrompt" onClick={takeOrSipTea}>
+              <Coffee size={18} />
+              <span>
+                <b>Semaver</b> · {hasTea ? "Çaydan Yudum Al" : "Çay Al"}
               </span>
             </button>
           ) : (

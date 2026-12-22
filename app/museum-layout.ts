@@ -7,6 +7,7 @@ export const TILE_H = 38
 export const WALL_H = 64
 export const SPAWN = { col: 16.5, row: 17.2 }
 export const MAILBOX = { col: 28, row: 18, viewCol: 28, viewRow: 19 }
+export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
@@ -181,7 +182,7 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     { col: 16, row: 13, kind: "flag-itu" },
     { col: 18, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
-    { col: 29, row: 6, kind: "samovar" },
+    { col: SAMOVAR.col, row: SAMOVAR.row, kind: "samovar" },
     { col: 31, row: 7, kind: "bistro" },
     { col: 30, row: 10, kind: "bistro" },
     { col: 32, row: 9, kind: "bistro" },
