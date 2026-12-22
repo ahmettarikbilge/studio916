@@ -482,7 +482,6 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
  {sheet==='Künye'&&<div className="creditCard">
   <div className="creditBlock"><span className="creditLabel">Film Adı</span><h2>{s.title}</h2></div>
-  {s.story&&<div className="creditBlock"><span className="creditLabel">Logline</span><p>{s.story}</p></div>}
   <div className="creditBlock"><span className="creditLabel">Eser Sahipleri</span><p className="creditStrong">{formatCreators(s)}</p></div>
   <div className="creditGrid">
    <div className="creditBlock"><span className="creditLabel">Bölüm</span><p className="creditStrong">{s.dept}</p></div>
