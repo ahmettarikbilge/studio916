@@ -4332,7 +4332,10 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                     </div>
                     <div className="reelOverlay">
                       <div className="reelTitle">{show.title}</div>
-                      <div className="reelAuthor">{creatorsLabel}</div>
+                      {creatorsLabel &&
+                        creatorsLabel.toLocaleLowerCase("tr-TR") !== show.title.toLocaleLowerCase("tr-TR") && (
+                          <div className="reelAuthor">{creatorsLabel}</div>
+                        )}
                     </div>
                   </>
                 )
