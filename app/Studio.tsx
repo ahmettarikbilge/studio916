@@ -1,6 +1,6 @@
 "use client"
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
-import {Heart,Play,ListVideo,Clapperboard,UserRound,Compass,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
+import {Heart,Play,ListVideo,Clapperboard,UserRound,Users,LayoutGrid,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
 import {Gallery} from './Gallery'
 import {usePwaInit} from './InstallApp'
@@ -12,7 +12,8 @@ const examples:Show[]=stories.map((row,i)=>{
  return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 916 · Örnek yapım',term:'Tanıtım seçkisi'}
 })
 const empty:Data={admin:false,items:[],mine:[],account:''}
-const navigation=[['Keşfet',Compass],['Diziler',Clapperboard],['Sergi',Landmark],['Panel',UserRound]] as const
+const navigation=[['Diziler',Clapperboard],['Katalog',LayoutGrid],['Sergi',Landmark],['Kişiler',Users],['Panel',UserRound]] as const
+const isBireysel=(s:Show)=>s.genre==='Bireysel'
 type LeavingSlide={key:string;poster:string;title:string;meta:string;story:string;dept:string;dir:number;startY:number}
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
 function remember(key:string,value:unknown){try{localStorage.setItem('916-'+key,JSON.stringify(value))}catch{}}
@@ -50,14 +51,18 @@ function Brand(){
 }
 export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
- const [data,setData]=useState(empty),[shuffledFeed,setShuffledFeed]=useState<Show[]>([]),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
+ const [data,setData]=useState(empty),[seriesFeed,setSeriesFeed]=useState<Show[]>([]),[peopleFeed,setPeopleFeed]=useState<Show[]>([]),[feedTab,setFeedTab]=useState<'series'|'people'>('series'),[catalogTab,setCatalogTab]=useState<'series'|'people'>('series'),[seriesIdx,setSeriesIdx]=useState(0),[peopleIdx,setPeopleIdx]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
  const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false)
  const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
  const galleryShows=data.items.length?data.items:examples
- const feed=shuffledFeed.length?shuffledFeed:galleryShows
+ const activeSeries=seriesFeed.length?seriesFeed:galleryShows.filter(a=>!isBireysel(a))
+ const activePeople=peopleFeed.length?peopleFeed:galleryShows.filter(isBireysel)
+ const feed=feedTab==='people'?(activePeople.length?activePeople:galleryShows):(activeSeries.length?activeSeries:galleryShows)
+ const idx=feedTab==='people'?peopleIdx:seriesIdx
+ const index=(n:number)=>{if(feedTab==='people')setPeopleIdx(n);else setSeriesIdx(n)}
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
  const nextFeedShow=feed.length>1?feed[(idx+1)%feed.length]:null
@@ -71,18 +76,25 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    setData(v)
    setError(false)
    const base=v.items.length?v.items:examples
-   let nextFeed=shuffledFeed
-   if(reshuffle||shuffledFeed.length!==base.length){
-    nextFeed=shuffleShows(base)
-    setShuffledFeed(nextFeed)
+   const baseSeries=base.filter(a=>!isBireysel(a))
+   const basePeople=base.filter(isBireysel)
+   let nextSeries=seriesFeed
+   let nextPeople=peopleFeed
+   if(reshuffle||seriesFeed.length!==baseSeries.length){
+    nextSeries=shuffleShows(baseSeries)
+    setSeriesFeed(nextSeries)
    }
-   return {v,nextFeed}
+   if(reshuffle||peopleFeed.length!==basePeople.length){
+    nextPeople=shuffleShows(basePeople)
+    setPeopleFeed(nextPeople)
+   }
+   return {v,nextSeries,nextPeople}
   }catch{
    setError(true)
-   return {v:empty,nextFeed:examples}
+   return {v:empty,nextSeries:examples,nextPeople:[] as Show[]}
   }
  }
- async function reload(){await load(true);index(0);episode(-1)}
+ async function reload(){await load(true);setSeriesIdx(0);setPeopleIdx(0);episode(-1)}
  async function loadViews(){try{const r=await fetch('/api/views',{cache:'no-store'});if(r.ok){const j=await r.json() as {views?:Record<string,number>};if(j.views)setViews(j.views)}}catch{}}
  async function loadLikes(){try{const r=await fetch('/api/likes',{cache:'no-store'});if(r.ok){const j=await r.json() as {likes?:Record<string,number>};if(j.likes)setLikeCounts(j.likes)}}catch{}}
  async function recordView(id:string){
@@ -100,9 +112,13 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
-   load(true).then(({nextFeed})=>{
-    const a=nextFeed.findIndex(item=>item.id===params.get('dizi'))
-    if(a>=0)index(a)
+   load(true).then(({nextSeries,nextPeople})=>{
+    const targetId=params.get('dizi')
+    if(!targetId)return
+    const si=nextSeries.findIndex(item=>item.id===targetId)
+    if(si>=0){setFeedTab('series');setSeriesIdx(si);return}
+    const pi=nextPeople.findIndex(item=>item.id===targetId)
+    if(pi>=0){setFeedTab('people');setPeopleIdx(pi)}
    })
    return ()=>{clearTimeout(alarm.current);clearTimeout(audioTimer.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current)}
  },[])
@@ -208,11 +224,13 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(paused||!chrome||sheet||mode==='gallery')return
   const id=setTimeout(()=>show(false),2800);return()=>clearTimeout(id)
  },[paused,chrome,sheet,mode,s.id,ep])
- function go(n:number,e=-1,d=1,animate=false,startOffset=0){
-  const j=(n+feed.length)%feed.length
-  const nextShow=feed[j]||feed[0]
+ function goInTab(targetTab:'series'|'people',n:number,e=-1,d=1,animate=false,startOffset=0){
+  const targetList=targetTab==='people'?(activePeople.length?activePeople:galleryShows):(activeSeries.length?activeSeries:galleryShows)
+  const j=(n+targetList.length)%targetList.length
+  const nextShow=targetList[j]||targetList[0]
   const nextActive=e>=0&&e<nextShow.episodes.length?e:0
-  if(animate&&(j!==idx||e!==ep)){
+  const sameTab=targetTab===feedTab
+  if(animate&&sameTab&&(j!==idx||e!==ep)){
    clearTimeout(leaveTimer.current)
    setLeaving({
     key:s.id+'-'+ep+'-'+Date.now(),
@@ -230,7 +248,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    setLeaving(null);setEnterFrom(null)
   }
   setDragY(0)
-  dir(d);index(j);episode(e);open('');notify('')
+  setFeedTab(targetTab)
+  if(targetTab==='people')setPeopleIdx(j);else setSeriesIdx(j)
+  dir(d);episode(e);open('');notify('')
   history.replaceState(null,'','/?dizi='+nextShow.id)
   // Synchronously switch source & play on the persistent <video> inside the user gesture so mobile keeps sound unlocked!
   const v=player.current
@@ -245,6 +265,9 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    }
    playVideo(v,userMutedRef.current)
   }
+ }
+ function go(n:number,e=-1,d=1,animate=false,startOffset=0){
+  goInTab(feedTab,n,e,d,animate,startOffset)
  }
  function move(d:number,startOffset=0){
   if(!playing){if(feed.length===1){open('Bölümler');setDragY(0);return}go(idx+d,-1,d,true,startOffset)}
@@ -361,13 +384,17 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    else tap.current=window.setTimeout(()=>{tap.current=0;toggle()},225)
  }
  function nav(title:string){
-  if(title==='Keşfet'){setFromGallery(false);setMode('feed');go(idx)}
+  if(title==='Diziler'){setFromGallery(false);setMode('feed');goInTab('series',seriesIdx)}
+  else if(title==='Kişiler'){setFromGallery(false);setMode('feed');goInTab('people',peopleIdx)}
   else if(title==='Sergi'){open('');void loadLikes();setMode('gallery')}
-  else{filter('');search('');open(title);if(title==='Panel')void load();if(title==='Diziler')void loadViews()}
+  else if(title==='Katalog'){filter('');search('');setCatalogTab(feedTab);open('Katalog');void loadViews()}
+  else{filter('');search('');open(title);if(title==='Panel')void load()}
  }
  function watchFromGallery(show:Show,epIndex=0){
-  const target=feed.findIndex(item=>item.id===show.id)
-  if(target>=0){setFromGallery(true);setMode('feed');go(target,epIndex)}
+  const targetTab:'series'|'people'=isBireysel(show)?'people':'series'
+  const list=targetTab==='people'?activePeople:activeSeries
+  const target=list.findIndex(item=>item.id===show.id)
+  if(target>=0){setFromGallery(true);setMode('feed');goInTab(targetTab,target,epIndex)}
  }
  function backFromPlayer(){
   if(fromGallery){setFromGallery(false);episode(-1);setMode('gallery')}
@@ -418,7 +445,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  </div>
  {audioHud&&<div className="audioHud" aria-hidden="true">{audioHud==='off'?<VolumeX size={28}/>:<Volume2 size={28}/>}</div>}
  <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
- {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||'Keşfet')===t?'on':''} onClick={()=>nav(t)}><I size={21}/>{t}</button>)}</nav>}
+ {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||(feedTab==='people'?'Kişiler':'Diziler'))===t?'on':''} onClick={()=>nav(t)}><I size={20}/>{t}</button>)}</nav>}
  {!sheet&&<div
   className="scrubWrap"
   role="slider"
@@ -453,7 +480,13 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   </div>
  </div>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
- {sheet==='Diziler'&&<div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={thumbFor(a)} alt={a.title} loading="eager" decoding="async" fetchPriority={i<12?'high':'auto'}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>}
+ {sheet==='Katalog'&&<>
+  <div className="catalogTabs" role="tablist" aria-label="Katalog bölümü">
+   <button role="tab" aria-selected={catalogTab==='series'} className={catalogTab==='series'?'on':''} onClick={()=>setCatalogTab('series')}>Diziler ({activeSeries.length})</button>
+   <button role="tab" aria-selected={catalogTab==='people'} className={catalogTab==='people'?'on':''} onClick={()=>setCatalogTab('people')}>Kişiler ({activePeople.length})</button>
+  </div>
+  <div className="catalogGrid">{(catalogTab==='people'?activePeople:activeSeries).map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>goInTab(catalogTab,i)}><img src={thumbFor(a)} alt={a.title} loading="eager" decoding="async" fetchPriority={i<12?'high':'auto'}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>
+ </>}
  </div></div>}
  {tip&&<div className="toast" role="status">{tip}</div>}
  </div>

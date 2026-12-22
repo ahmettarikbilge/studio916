@@ -71,8 +71,8 @@ small{font-size:13px;color:#c6cbd5;display:block;overflow-wrap:anywhere}
 .actions button{flex:1;padding:0 8px}
 .actions .primary{flex:1.1}
 .hint{display:flex;margin:3px auto 4px;font-weight:500;font-size:13px;color:#dce1eb}
-nav{position:absolute;bottom:0;height:var(--nav);background:var(--bg);border-top:1px solid var(--line);padding:4px 10px var(--bottom);gap:0}
-nav button{flex:1;height:100%;font-weight:500;color:#b8bec8;flex-direction:column;gap:3px;font-size:11.5px;min-width:0}
+nav{position:absolute;bottom:0;height:var(--nav);background:var(--bg);border-top:1px solid var(--line);padding:4px 6px var(--bottom);gap:0}
+nav button{flex:1;height:100%;font-weight:500;color:#b8bec8;flex-direction:column;gap:3px;font-size:11px;min-width:0}
 nav{width:100%}
 .playing .info{bottom:calc(20px + var(--bottom))}
 .playing .rail{bottom:calc(166px + var(--bottom))}
@@ -87,6 +87,9 @@ nav{width:100%}
 .bigplay:active{transform:translateX(-50%)}
 .audioHud{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:#060911b8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fffaf5;pointer-events:none;z-index:3;animation:audioPop .95s ease forwards}
 @keyframes audioPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.82)}16%{opacity:1;transform:translate(-50%,-50%) scale(1)}72%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.94)}}
+.bufferRing{position:absolute;left:50%;top:44%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;border:3px solid #ffffff26;border-top-color:var(--gold);pointer-events:none;z-index:3;opacity:0;animation:bufferSpin .8s linear infinite,bufferShow .2s ease .25s forwards}
+@keyframes bufferSpin{to{transform:rotate(360deg)}}
+@keyframes bufferShow{to{opacity:1}}
 .creditCard{display:grid;gap:14px;padding:4px 0 8px}
 .creditGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .creditBlock{padding:11px 13px;border-radius:12px;background:#ffffff07;border:1px solid #ffffff12}
@@ -112,8 +115,11 @@ nav{width:100%}
 .grid button{flex-direction:column;text-align:left;align-items:start;justify-content:start;gap:4px}
 .grid img{width:100%;aspect-ratio:9/14;object-fit:cover;border-radius:12px;margin-bottom:5px}
 .grid b{font-size:17px}
+.catalogTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:4px;border-radius:12px;background:#ffffff0d;margin-bottom:10px}
+.catalogTabs button{min-height:36px;border-radius:9px;font-size:13px;font-weight:600;color:#b8bec8}
+.catalogTabs button.on{background:var(--gold);color:#161821}
 .catalogGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:10px calc(var(--gutter) * -1 + 4px) 0}
-.catalogTile{position:relative;display:block;width:100%;aspect-ratio:9/16;padding:0;min-height:0;border-radius:4px;overflow:hidden;background:#0a0d14}
+.catalogTile{position:relative;display:block;width:100%;aspect-ratio:9/16;padding:0;min-height:0;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,#121722 0%,#1a2130 50%,#121722 100%)}
 .catalogTile img{display:block;width:100%;height:100%;object-fit:cover}
 .catalogShade{position:absolute;inset:auto 0 0 0;height:36%;background:linear-gradient(transparent,#000000b8);pointer-events:none}
 .catalogViews{position:absolute;left:5px;bottom:5px;display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000;pointer-events:none}
