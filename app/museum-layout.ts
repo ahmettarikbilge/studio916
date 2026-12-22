@@ -1,7 +1,7 @@
 import type { Show } from "./model"
 
-export const COLS = 38
-export const ROWS = 30
+export const COLS = 42
+export const ROWS = 34
 export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
@@ -122,7 +122,7 @@ export type MuseumMap = {
 
 function wingAt(col: number, row: number): WingId {
   if (col >= 11 && col <= 22 && row >= 10 && row <= 18) return "atrium"
-  if ((row >= 19 && col <= 29) || (col <= 10 && row >= 15)) return "gorsel"
+  if (row >= 19 && col <= 29) return "gorsel"
   if (col <= 16) return "medya"
   return "halkla"
 }
@@ -160,13 +160,15 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   for (let c = 0; c <= 6; c++) setWall(c, 5, "medya")
   for (let r = 5; r <= 9; r++) setWall(5, r, "medya")
   for (let c = 4; c <= 10; c++) setWall(c, 13, "medya")
+  for (let c = 2; c <= 7; c++) setWall(c, 17, "medya")
 
   // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — wide interconnected L-corridor + East exhibition halls
   for (let c = 23; c <= 29; c++) setWall(c, 5, "halkla")
   for (let r = 5; r <= 9; r++) setWall(28, r, "halkla")
-  for (let c = 26; c <= 37; c++) setWall(c, 13, "halkla")
-  for (let c = 31; c <= 37; c++) setWall(c, 18, "halkla")
-  for (let c = 31; c <= 37; c++) setWall(c, 24, "halkla")
+  for (let c = 26; c <= 41; c++) setWall(c, 13, "halkla")
+  for (let c = 31; c <= 41; c++) setWall(c, 18, "halkla")
+  for (let c = 31; c <= 41; c++) setWall(c, 24, "halkla")
+  for (let c = 31; c <= 41; c++) setWall(c, 29, "halkla")
 
   // 4. South Wing (Görsel İletişim Tasarımı) — wide connected exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
@@ -203,7 +205,7 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     }
   }
 
-  // 69 unobstructed exhibition panels (20 Medya + 32 Halkla + 17 Görsel) — every student & series in their own department
+  // 69 generously spaced exhibition panels (>=3 tiles apart on every wall: 20 Medya + 31 Halkla + 18 Görsel)
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
     // Medya ve İletişim (20 panels)
     { wing: "medya", col: 2, row: 0, facing: "S" },
@@ -213,72 +215,72 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     { wing: "medya", col: 14, row: 0, facing: "S" },
     { wing: "medya", col: 0, row: 2, facing: "E" },
     { wing: "medya", col: 0, row: 7, facing: "E" },
-    { wing: "medya", col: 0, row: 9, facing: "E" },
-    { wing: "medya", col: 0, row: 11, facing: "E" },
+    { wing: "medya", col: 0, row: 10, facing: "E" },
     { wing: "medya", col: 0, row: 13, facing: "E" },
-    { wing: "medya", col: 0, row: 15, facing: "E" },
     { wing: "medya", col: 2, row: 5, facing: "S" },
     { wing: "medya", col: 5, row: 8, facing: "E" },
     { wing: "medya", col: 10, row: 6, facing: "E" },
     { wing: "medya", col: 11, row: 9, facing: "S" },
-    { wing: "medya", col: 13, row: 9, facing: "S" },
+    { wing: "medya", col: 14, row: 9, facing: "S" },
     { wing: "medya", col: 10, row: 14, facing: "E" },
-    { wing: "medya", col: 10, row: 16, facing: "E" },
-    { wing: "medya", col: 5, row: 13, facing: "S" },
+    { wing: "medya", col: 10, row: 17, facing: "E" },
+    { wing: "medya", col: 4, row: 13, facing: "S" },
     { wing: "medya", col: 7, row: 13, facing: "S" },
+    { wing: "medya", col: 3, row: 17, facing: "S" },
+    { wing: "medya", col: 6, row: 17, facing: "S" },
 
-    // Halkla İlişkiler ve Reklamcılık (32 panels)
+    // Halkla İlişkiler ve Reklamcılık (31 panels)
     { wing: "halkla", col: 17, row: 0, facing: "S" },
-    { wing: "halkla", col: 19, row: 0, facing: "S" },
-    { wing: "halkla", col: 21, row: 0, facing: "S" },
+    { wing: "halkla", col: 20, row: 0, facing: "S" },
     { wing: "halkla", col: 23, row: 0, facing: "S" },
-    { wing: "halkla", col: 25, row: 0, facing: "S" },
-    { wing: "halkla", col: 27, row: 0, facing: "S" },
+    { wing: "halkla", col: 26, row: 0, facing: "S" },
     { wing: "halkla", col: 29, row: 0, facing: "S" },
-    { wing: "halkla", col: 31, row: 0, facing: "S" },
-    { wing: "halkla", col: 33, row: 0, facing: "S" },
+    { wing: "halkla", col: 32, row: 0, facing: "S" },
     { wing: "halkla", col: 35, row: 0, facing: "S" },
-    { wing: "halkla", col: 37, row: 0, facing: "S" },
+    { wing: "halkla", col: 38, row: 0, facing: "S" },
+    { wing: "halkla", col: 41, row: 0, facing: "S" },
     { wing: "halkla", col: 24, row: 5, facing: "S" },
-    { wing: "halkla", col: 26, row: 5, facing: "S" },
     { wing: "halkla", col: 23, row: 6, facing: "E" },
-    { wing: "halkla", col: 23, row: 8, facing: "E" },
     { wing: "halkla", col: 19, row: 9, facing: "S" },
-    { wing: "halkla", col: 21, row: 9, facing: "S" },
+    { wing: "halkla", col: 22, row: 9, facing: "S" },
     { wing: "halkla", col: 28, row: 8, facing: "E" },
     { wing: "halkla", col: 27, row: 13, facing: "S" },
-    { wing: "halkla", col: 29, row: 13, facing: "S" },
-    { wing: "halkla", col: 31, row: 13, facing: "S" },
+    { wing: "halkla", col: 30, row: 13, facing: "S" },
     { wing: "halkla", col: 33, row: 13, facing: "S" },
-    { wing: "halkla", col: 35, row: 13, facing: "S" },
-    { wing: "halkla", col: 37, row: 13, facing: "S" },
-    { wing: "halkla", col: 31, row: 18, facing: "S" },
-    { wing: "halkla", col: 33, row: 18, facing: "S" },
+    { wing: "halkla", col: 36, row: 13, facing: "S" },
+    { wing: "halkla", col: 39, row: 13, facing: "S" },
+    { wing: "halkla", col: 32, row: 18, facing: "S" },
     { wing: "halkla", col: 35, row: 18, facing: "S" },
-    { wing: "halkla", col: 37, row: 18, facing: "S" },
-    { wing: "halkla", col: 31, row: 24, facing: "S" },
-    { wing: "halkla", col: 33, row: 24, facing: "S" },
+    { wing: "halkla", col: 38, row: 18, facing: "S" },
+    { wing: "halkla", col: 41, row: 18, facing: "S" },
+    { wing: "halkla", col: 32, row: 24, facing: "S" },
     { wing: "halkla", col: 35, row: 24, facing: "S" },
-    { wing: "halkla", col: 37, row: 24, facing: "S" },
+    { wing: "halkla", col: 38, row: 24, facing: "S" },
+    { wing: "halkla", col: 41, row: 24, facing: "S" },
+    { wing: "halkla", col: 32, row: 29, facing: "S" },
+    { wing: "halkla", col: 35, row: 29, facing: "S" },
+    { wing: "halkla", col: 38, row: 29, facing: "S" },
+    { wing: "halkla", col: 41, row: 29, facing: "S" },
 
-    // Görsel İletişim Tasarımı (17 panels)
-    { wing: "gorsel", col: 0, row: 18, facing: "E" },
+    // Görsel İletişim Tasarımı (18 panels)
+    { wing: "gorsel", col: 0, row: 19, facing: "E" },
     { wing: "gorsel", col: 0, row: 23, facing: "E" },
-    { wing: "gorsel", col: 0, row: 25, facing: "E" },
-    { wing: "gorsel", col: 0, row: 27, facing: "E" },
+    { wing: "gorsel", col: 0, row: 26, facing: "E" },
+    { wing: "gorsel", col: 0, row: 29, facing: "E" },
+    { wing: "gorsel", col: 0, row: 32, facing: "E" },
     { wing: "gorsel", col: 11, row: 19, facing: "S" },
-    { wing: "gorsel", col: 13, row: 19, facing: "S" },
-    { wing: "gorsel", col: 19, row: 19, facing: "S" },
+    { wing: "gorsel", col: 14, row: 19, facing: "S" },
+    { wing: "gorsel", col: 18, row: 19, facing: "S" },
     { wing: "gorsel", col: 21, row: 19, facing: "S" },
     { wing: "gorsel", col: 2, row: 21, facing: "S" },
-    { wing: "gorsel", col: 4, row: 21, facing: "S" },
-    { wing: "gorsel", col: 6, row: 21, facing: "S" },
+    { wing: "gorsel", col: 5, row: 21, facing: "S" },
     { wing: "gorsel", col: 6, row: 25, facing: "S" },
     { wing: "gorsel", col: 9, row: 25, facing: "S" },
     { wing: "gorsel", col: 12, row: 25, facing: "S" },
-    { wing: "gorsel", col: 20, row: 24, facing: "S" },
-    { wing: "gorsel", col: 23, row: 24, facing: "S" },
-    { wing: "gorsel", col: 26, row: 24, facing: "S" },
+    { wing: "gorsel", col: 19, row: 24, facing: "S" },
+    { wing: "gorsel", col: 22, row: 24, facing: "S" },
+    { wing: "gorsel", col: 25, row: 24, facing: "S" },
+    { wing: "gorsel", col: 28, row: 24, facing: "S" },
   ]
 
   const distToCenter = (c: number, r: number) =>

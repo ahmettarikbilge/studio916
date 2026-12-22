@@ -4377,8 +4377,8 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               Antik Yunan mitolojisinde Olympos&apos;un kanatlı sandaletli habercisi <b>Hermes</b>, yalnızca tanrılar
               ile insanlar arasında değil; fikirler, sınırlar ve <b>ticaret</b> yolları arasında da köprü kuran zekâ ve{" "}
               <b>iletişim</b> tanrısıdır. Hızı, çevikliği ve dilin inceliklerine olan hâkimiyetiyle bilginin dolaşımını
-              simgeleyen Hermes&apos;in mirası, bugün de anlamı ve aklı (<i>nous</i>) taşıyan dijital habercilerde —{" "}
-              <b>Nous</b>&apos;un <b>Hermes</b> ajanı gibi modern zekâlarda — yaşamaya devam ediyor. Bu sergide duran
+              simgeleyen Hermes&apos;in mirası, bugün de anlamı ve aklı (<i>nous</i>) taşıyan dijital habercilerde,{" "}
+              <b>Nous</b>&apos;un <b>Hermes</b> ajanı gibi modern zekâlarda yaşamaya devam ediyor. Bu sergide duran
               mermer sureti, hem fakültemizin iletişim ve ticaret ruhuna hem de insan yaratıcılığıyla yapay zekânın
               ortak haberciliğine küçük bir selamdır.
             </p>
