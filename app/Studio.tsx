@@ -13,7 +13,7 @@ const examples:Show[]=stories.map((row,i)=>{
  return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 916 · Örnek yapım',term:'Tanıtım seçkisi'}
 })
 const empty:Data={admin:false,items:[],mine:[],account:''}
-const navigation=[['Diziler',Clapperboard],['Katalog',LayoutGrid],['Sergi',Landmark],['Kişiler',Users],['Panel',UserRound]] as const
+const navigation=[['Katalog',LayoutGrid],['Diziler',Clapperboard],['Sergi',Landmark],['Kişiler',Users],['Panel',UserRound]] as const
 const isBireysel=(s:Show)=>s.genre==='Bireysel'
 type LeavingSlide={key:string;poster:string;title:string;meta:string;story:string;dept:string;dir:number;startY:number}
 const read=(key:string,fallback:any)=>{try{return JSON.parse(localStorage.getItem('916-'+key)||'null')??fallback}catch{return fallback}}
@@ -385,9 +385,42 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    if(tap.current){clearTimeout(tap.current);tap.current=0;mark()}
    else tap.current=window.setTimeout(()=>{tap.current=0;toggle()},225)
  }
+ function reshuffleTab(targetTab:'series'|'people'){
+  const currentList=targetTab==='people'?activePeople:activeSeries
+  if(!currentList.length)return
+  const curId=s?.id
+  const nextList=shuffleShows(currentList)
+  if(nextList.length>1&&nextList[0].id===curId){
+   const tmp=nextList[0];nextList[0]=nextList[1];nextList[1]=tmp
+  }
+  if(targetTab==='people'){setPeopleFeed(nextList);setPeopleIdx(0)}
+  else{setSeriesFeed(nextList);setSeriesIdx(0)}
+  const nextShow=nextList[0]
+  setDragY(0);setLeaving(null);setEnterFrom(null)
+  setFeedTab(targetTab);episode(-1);open('');notify('')
+  history.replaceState(null,'','/?dizi='+nextShow.id)
+  const v=player.current
+  if(v){
+   const nextSrc=urlFor(nextShow,1)
+   handledSrcRef.current=nextSrc
+   if(v.getAttribute('src')!==nextSrc){
+    setBuffering(true)
+    setReadyForNext(false)
+    v.poster=urlFor(nextShow,0)
+    v.src=nextSrc
+   }
+   playVideo(v,userMutedRef.current)
+  }
+ }
  function nav(title:string){
-  if(title==='Diziler'){setFromGallery(false);setMode('feed');goInTab('series',seriesIdx)}
-  else if(title==='Kişiler'){setFromGallery(false);setMode('feed');goInTab('people',peopleIdx)}
+  if(title==='Diziler'){
+   if(mode==='feed'&&!sheet&&feedTab==='series'){reshuffleTab('series');return}
+   setFromGallery(false);setMode('feed');goInTab('series',seriesIdx)
+  }
+  else if(title==='Kişiler'){
+   if(mode==='feed'&&!sheet&&feedTab==='people'){reshuffleTab('people');return}
+   setFromGallery(false);setMode('feed');goInTab('people',peopleIdx)
+  }
   else if(title==='Sergi'){open('');void loadLikes();setMode('gallery')}
   else if(title==='Katalog'){open('');filter('');search('');setCatalogTab(feedTab);setMode('catalog');void loadViews()}
   else{filter('');search('');open(title);if(title==='Panel')void load()}
