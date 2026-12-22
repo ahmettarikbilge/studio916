@@ -309,7 +309,12 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   const orderedShows = shuffleArr(shows).sort((a, b) => (likeCounts[b.id] ?? 0) - (likeCounts[a.id] ?? 0))
   placeList(orderedShows)
 
-  return { grid, wingGrid, slots, decor }
+  // Only keep occupied slots so no empty placeholder frames appear on the walls
+  const filledSlots = slots
+    .filter((s) => Boolean(s.show))
+    .map((s, index) => ({ ...s, index }))
+
+  return { grid, wingGrid, slots: filledSlots, decor }
 }
 
 export function isoToScreen(col: number, row: number) {
