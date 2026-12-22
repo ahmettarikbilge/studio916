@@ -54,10 +54,10 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[seriesFeed,setSeriesFeed]=useState<Show[]>([]),[peopleFeed,setPeopleFeed]=useState<Show[]>([]),[feedTab,setFeedTab]=useState<'series'|'people'>('series'),[catalogTab,setCatalogTab]=useState<'series'|'people'>('series'),[seriesIdx,setSeriesIdx]=useState(0),[peopleIdx,setPeopleIdx]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'catalog'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
- const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[commentCounts,setCommentCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
+ const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[commentCounts,setCommentCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[heartBurst,setHeartBurst]=useState(0),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false),[speed2x,setSpeed2x]=useState(false)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),holdTimer=useRef(0),is2xRef=useRef(false),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),heartTimer=useRef(0),leaveTimer=useRef(0),holdTimer=useRef(0),is2xRef=useRef(false),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
  const galleryShows=data.items.length?data.items:examples
  const activeSeries=seriesFeed.length?seriesFeed:galleryShows.filter(a=>!isBireysel(a))
  const activePeople=peopleFeed.length?peopleFeed:galleryShows.filter(isBireysel)
@@ -122,7 +122,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
     const pi=nextPeople.findIndex(item=>item.id===targetId)
     if(pi>=0){setFeedTab('people');setPeopleIdx(pi)}
    })
-   return ()=>{clearTimeout(alarm.current);clearTimeout(audioTimer.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current);clearTimeout(holdTimer.current)}
+   return ()=>{clearTimeout(alarm.current);clearTimeout(audioTimer.current);clearTimeout(heartTimer.current);clearTimeout(tap.current);clearTimeout(leaveTimer.current);clearTimeout(holdTimer.current)}
  },[])
  useEffect(()=>{
   const last=read(s.id,{});setResume(last.ep>=0&&last.ep<s.episodes.length?last.ep:0)
@@ -323,7 +323,11 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   like(next)
   remember('likes',next)
   setLikeCounts(prev=>({...prev,[s.id]:Math.max(0,(prev[s.id]??0)+delta)}))
-  tell(included?'Beğeni kaldırıldı':'Beğendin')
+  if(!included){
+   setHeartBurst(Date.now())
+   clearTimeout(heartTimer.current)
+   heartTimer.current=window.setTimeout(()=>setHeartBurst(0),760)
+  }
   try{
    const r=await fetch('/api/likes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id,delta})})
    if(r.ok){const j=await r.json() as {id:string;count:number};setLikeCounts(prev=>({...prev,[j.id]:j.count}))}
@@ -509,7 +513,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  <button aria-label="Künye" onClick={()=>open('Künye')}><Info/></button>
  </div>
  {audioHud&&<div className="audioHud" aria-hidden="true">{audioHud==='off'?<VolumeX size={28}/>:<Volume2 size={28}/>}</div>}
- {speed2x&&<div className="speedBadge" aria-live="polite">2× hız</div>}
+ {heartBurst>0&&<div key={heartBurst} className="heartBurst" aria-hidden="true"><Heart size={78} fill="currentColor"/></div>}
+ {speed2x&&<div className="speedBadge" aria-live="polite">2×</div>}
  <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||(mode==='catalog'?'Katalog':feedTab==='people'?'Kişiler':'Diziler'))===t?'on':''} onClick={()=>nav(t)}><I size={20}/>{t}</button>)}</nav>}
  {mode==='catalog'&&<section className="catalogPage" aria-label="Katalog">
