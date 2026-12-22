@@ -1,6 +1,6 @@
 import type { Show } from "./model"
 
-export const COLS = 42
+export const COLS = 44
 export const ROWS = 34
 export const TILE_W = 54
 export const TILE_H = 38
@@ -165,10 +165,10 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — wide interconnected L-corridor + East exhibition halls
   for (let c = 23; c <= 29; c++) setWall(c, 5, "halkla")
   for (let r = 5; r <= 9; r++) setWall(28, r, "halkla")
-  for (let c = 26; c <= 41; c++) setWall(c, 13, "halkla")
-  for (let c = 31; c <= 41; c++) setWall(c, 18, "halkla")
-  for (let c = 31; c <= 41; c++) setWall(c, 24, "halkla")
-  for (let c = 31; c <= 41; c++) setWall(c, 29, "halkla")
+  for (let c = 26; c <= 43; c++) setWall(c, 13, "halkla")
+  for (let c = 31; c <= 43; c++) setWall(c, 18, "halkla")
+  for (let c = 31; c <= 43; c++) setWall(c, 24, "halkla")
+  for (let c = 31; c <= 43; c++) setWall(c, 29, "halkla")
 
   // 4. South Wing (Görsel İletişim Tasarımı) — wide connected exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
@@ -205,86 +205,65 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     }
   }
 
-  // 69 generously spaced exhibition panels (>=3 tiles apart on every wall: 20 Medya + 31 Halkla + 18 Görsel)
-  const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
-    // Medya ve İletişim (20 panels)
-    { wing: "medya", col: 2, row: 0, facing: "S" },
-    { wing: "medya", col: 5, row: 0, facing: "S" },
-    { wing: "medya", col: 8, row: 0, facing: "S" },
-    { wing: "medya", col: 11, row: 0, facing: "S" },
-    { wing: "medya", col: 14, row: 0, facing: "S" },
-    { wing: "medya", col: 0, row: 2, facing: "E" },
-    { wing: "medya", col: 0, row: 7, facing: "E" },
-    { wing: "medya", col: 0, row: 10, facing: "E" },
-    { wing: "medya", col: 0, row: 13, facing: "E" },
-    { wing: "medya", col: 2, row: 5, facing: "S" },
-    { wing: "medya", col: 5, row: 8, facing: "E" },
-    { wing: "medya", col: 10, row: 6, facing: "E" },
-    { wing: "medya", col: 11, row: 9, facing: "S" },
-    { wing: "medya", col: 14, row: 9, facing: "S" },
-    { wing: "medya", col: 10, row: 14, facing: "E" },
-    { wing: "medya", col: 10, row: 17, facing: "E" },
-    { wing: "medya", col: 4, row: 13, facing: "S" },
-    { wing: "medya", col: 7, row: 13, facing: "S" },
-    { wing: "medya", col: 3, row: 17, facing: "S" },
-    { wing: "medya", col: 6, row: 17, facing: "S" },
+  // Auto-curate strictly interior, non-edge, generously spaced (>=3 tiles apart) exhibition panels
+  const isW = (c: number, r: number) =>
+    c >= 0 && c < COLS && r >= 0 && r < ROWS && grid[r][c] === "wall"
 
-    // Halkla İlişkiler ve Reklamcılık (31 panels)
-    { wing: "halkla", col: 17, row: 0, facing: "S" },
-    { wing: "halkla", col: 20, row: 0, facing: "S" },
-    { wing: "halkla", col: 23, row: 0, facing: "S" },
-    { wing: "halkla", col: 26, row: 0, facing: "S" },
-    { wing: "halkla", col: 29, row: 0, facing: "S" },
-    { wing: "halkla", col: 32, row: 0, facing: "S" },
-    { wing: "halkla", col: 35, row: 0, facing: "S" },
-    { wing: "halkla", col: 38, row: 0, facing: "S" },
-    { wing: "halkla", col: 41, row: 0, facing: "S" },
-    { wing: "halkla", col: 24, row: 5, facing: "S" },
-    { wing: "halkla", col: 23, row: 6, facing: "E" },
-    { wing: "halkla", col: 19, row: 9, facing: "S" },
-    { wing: "halkla", col: 22, row: 9, facing: "S" },
-    { wing: "halkla", col: 28, row: 8, facing: "E" },
-    { wing: "halkla", col: 27, row: 13, facing: "S" },
-    { wing: "halkla", col: 30, row: 13, facing: "S" },
-    { wing: "halkla", col: 33, row: 13, facing: "S" },
-    { wing: "halkla", col: 36, row: 13, facing: "S" },
-    { wing: "halkla", col: 39, row: 13, facing: "S" },
-    { wing: "halkla", col: 32, row: 18, facing: "S" },
-    { wing: "halkla", col: 35, row: 18, facing: "S" },
-    { wing: "halkla", col: 38, row: 18, facing: "S" },
-    { wing: "halkla", col: 41, row: 18, facing: "S" },
-    { wing: "halkla", col: 32, row: 24, facing: "S" },
-    { wing: "halkla", col: 35, row: 24, facing: "S" },
-    { wing: "halkla", col: 38, row: 24, facing: "S" },
-    { wing: "halkla", col: 41, row: 24, facing: "S" },
-    { wing: "halkla", col: 32, row: 29, facing: "S" },
-    { wing: "halkla", col: 35, row: 29, facing: "S" },
-    { wing: "halkla", col: 38, row: 29, facing: "S" },
-    { wing: "halkla", col: 41, row: 29, facing: "S" },
+  const candidates: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = []
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (!isW(c, r)) continue
+      const wing = wingGrid[r][c]
+      if (wing === "atrium") continue
+      // South-facing interior wall tile: wall on BOTH left & right (never on wall edge!), clear floor in front, zero occlusion
+      if (
+        isW(c - 1, r) &&
+        isW(c + 1, r) &&
+        r + 1 < ROWS &&
+        grid[r + 1][c] === "floor" &&
+        !isW(c + 1, r + 1) &&
+        !isW(c - 1, r + 1)
+      ) {
+        candidates.push({ wing, col: c, row: r, facing: "S" })
+      }
+      // East-facing interior wall tile: wall BOTH above & below (never on wall edge!), clear floor in front, never on banner
+      if (
+        isW(c, r - 1) &&
+        isW(c, r + 1) &&
+        c + 1 < COLS &&
+        grid[r][c + 1] === "floor" &&
+        !isW(c + 1, r + 1) &&
+        !isW(c + 1, r - 1) &&
+        !(c === 23 && r >= 13 && r <= 20)
+      ) {
+        candidates.push({ wing, col: c, row: r, facing: "E" })
+      }
+    }
+  }
 
-    // Görsel İletişim Tasarımı (18 panels)
-    { wing: "gorsel", col: 0, row: 19, facing: "E" },
-    { wing: "gorsel", col: 0, row: 23, facing: "E" },
-    { wing: "gorsel", col: 0, row: 26, facing: "E" },
-    { wing: "gorsel", col: 0, row: 29, facing: "E" },
-    { wing: "gorsel", col: 0, row: 32, facing: "E" },
-    { wing: "gorsel", col: 11, row: 19, facing: "S" },
-    { wing: "gorsel", col: 14, row: 19, facing: "S" },
-    { wing: "gorsel", col: 18, row: 19, facing: "S" },
-    { wing: "gorsel", col: 21, row: 19, facing: "S" },
-    { wing: "gorsel", col: 2, row: 21, facing: "S" },
-    { wing: "gorsel", col: 5, row: 21, facing: "S" },
-    { wing: "gorsel", col: 6, row: 25, facing: "S" },
-    { wing: "gorsel", col: 9, row: 25, facing: "S" },
-    { wing: "gorsel", col: 12, row: 25, facing: "S" },
-    { wing: "gorsel", col: 19, row: 24, facing: "S" },
-    { wing: "gorsel", col: 22, row: 24, facing: "S" },
-    { wing: "gorsel", col: 25, row: 24, facing: "S" },
-    { wing: "gorsel", col: 28, row: 24, facing: "S" },
-  ]
+  const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = []
+  for (const cand of candidates) {
+    const tooClose = rawSlots.some((p) => {
+      if (p.facing === cand.facing && p.facing === "S" && p.row === cand.row && Math.abs(p.col - cand.col) < 3)
+        return true
+      if (p.facing === cand.facing && p.facing === "E" && p.col === cand.col && Math.abs(p.row - cand.row) < 3)
+        return true
+      if (Math.hypot(p.col - cand.col, p.row - cand.row) < 2.2) return true
+      return false
+    })
+    if (!tooClose) rawSlots.push(cand)
+  }
 
-  const distToCenter = (c: number, r: number) =>
-    Math.hypot(c - SPAWN.col, r - SPAWN.row)
+  const shuffleArr = <T,>(arr: T[]): T[] => {
+    const a = [...arr]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const tmp = a[i]
+      a[i] = a[j]
+      a[j] = tmp
+    }
+    return a
+  }
 
   const slots: PanelSlot[] = rawSlots.map((s, index) => ({
     ...s,
@@ -293,16 +272,11 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     viewRow: s.facing === "S" ? s.row + 1 : s.row,
   }))
 
+  // Randomly distribute artworks across all generously spaced slots in each department wing
   const byWing: Record<Exclude<WingId, "atrium">, PanelSlot[]> = {
-    medya: slots
-      .filter((s) => s.wing === "medya")
-      .sort((a, b) => distToCenter(a.col, a.row) - distToCenter(b.col, b.row)),
-    halkla: slots
-      .filter((s) => s.wing === "halkla")
-      .sort((a, b) => distToCenter(a.col, a.row) - distToCenter(b.col, b.row)),
-    gorsel: slots
-      .filter((s) => s.wing === "gorsel")
-      .sort((a, b) => distToCenter(a.col, a.row) - distToCenter(b.col, b.row)),
+    medya: shuffleArr(slots.filter((s) => s.wing === "medya")),
+    halkla: shuffleArr(slots.filter((s) => s.wing === "halkla")),
+    gorsel: shuffleArr(slots.filter((s) => s.wing === "gorsel")),
   }
 
   const deptToWing = (dept: string): Exclude<WingId, "atrium"> => {
@@ -310,12 +284,6 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     if (dept.includes("Görsel")) return "gorsel"
     return "medya"
   }
-
-  // 1) Fixed placement for main series (Diziler) on their department walls
-  const series = shows.filter((s) => s.genre !== "Bireysel")
-  const bireysel = shows
-    .filter((s) => s.genre === "Bireysel")
-    .sort((a, b) => (likeCounts[b.id] ?? 0) - (likeCounts[a.id] ?? 0))
 
   const placeList = (list: Show[]) => {
     const overflow: Show[] = []
@@ -325,17 +293,15 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
       if (free) free.show = show
       else overflow.push(show)
     }
-    const allFree = slots
-      .filter((s) => !s.show)
-      .sort((a, b) => distToCenter(a.col, a.row) - distToCenter(b.col, b.row))
+    const allFree = shuffleArr(slots.filter((s) => !s.show))
     for (let i = 0; i < overflow.length && i < allFree.length; i++) {
       allFree[i].show = overflow[i]
     }
   }
 
-  placeList(series)
-  // 2) Dynamically fill remaining open gallery walls with the most-liked Bireysel works
-  placeList(bireysel)
+  // Randomly place all works (series + individual) within their own department's wing
+  const orderedShows = shuffleArr(shows).sort((a, b) => (likeCounts[b.id] ?? 0) - (likeCounts[a.id] ?? 0))
+  placeList(orderedShows)
 
   return { grid, wingGrid, slots, decor }
 }
