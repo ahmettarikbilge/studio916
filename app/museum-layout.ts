@@ -1,6 +1,6 @@
 import type { Show } from "./model"
 
-export const COLS = 34
+export const COLS = 38
 export const ROWS = 30
 export const TILE_W = 54
 export const TILE_H = 38
@@ -120,7 +120,7 @@ export type MuseumMap = {
 
 function wingAt(col: number, row: number): WingId {
   if (col >= 11 && col <= 22 && row >= 10 && row <= 18) return "atrium"
-  if (row >= 19 || (col <= 10 && row >= 15)) return "gorsel"
+  if ((row >= 19 && col <= 29) || (col <= 10 && row >= 15)) return "gorsel"
   if (col <= 16) return "medya"
   return "halkla"
 }
@@ -159,10 +159,12 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   for (let r = 5; r <= 9; r++) setWall(5, r, "medya")
   for (let c = 4; c <= 10; c++) setWall(c, 13, "medya")
 
-  // 3. North-East Wing (Halkla İlişkiler ve Reklamcılık) — wide interconnected L-corridor
+  // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — wide interconnected L-corridor + East exhibition halls
   for (let c = 23; c <= 29; c++) setWall(c, 5, "halkla")
   for (let r = 5; r <= 9; r++) setWall(28, r, "halkla")
-  for (let c = 26; c <= 33; c++) setWall(c, 13, "halkla")
+  for (let c = 26; c <= 37; c++) setWall(c, 13, "halkla")
+  for (let c = 31; c <= 37; c++) setWall(c, 18, "halkla")
+  for (let c = 31; c <= 37; c++) setWall(c, 24, "halkla")
 
   // 4. South Wing (Görsel İletişim Tasarımı) — wide connected exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
@@ -195,52 +197,81 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     }
   }
 
-  // 40 unobstructed exhibition panels (14 Medya + 13 Halkla + 13 Görsel)
+  // 69 unobstructed exhibition panels (20 Medya + 32 Halkla + 17 Görsel) — every student & series in their own department
   const rawSlots: Omit<PanelSlot, "index" | "viewCol" | "viewRow">[] = [
-    // Medya ve İletişim (14 panels)
+    // Medya ve İletişim (20 panels)
     { wing: "medya", col: 2, row: 0, facing: "S" },
     { wing: "medya", col: 5, row: 0, facing: "S" },
     { wing: "medya", col: 8, row: 0, facing: "S" },
     { wing: "medya", col: 11, row: 0, facing: "S" },
     { wing: "medya", col: 14, row: 0, facing: "S" },
     { wing: "medya", col: 0, row: 2, facing: "E" },
-    { wing: "medya", col: 0, row: 8, facing: "E" },
+    { wing: "medya", col: 0, row: 7, facing: "E" },
+    { wing: "medya", col: 0, row: 9, facing: "E" },
     { wing: "medya", col: 0, row: 11, facing: "E" },
-    { wing: "medya", col: 0, row: 14, facing: "E" },
+    { wing: "medya", col: 0, row: 13, facing: "E" },
+    { wing: "medya", col: 0, row: 15, facing: "E" },
     { wing: "medya", col: 2, row: 5, facing: "S" },
+    { wing: "medya", col: 5, row: 8, facing: "E" },
+    { wing: "medya", col: 10, row: 6, facing: "E" },
+    { wing: "medya", col: 11, row: 9, facing: "S" },
+    { wing: "medya", col: 13, row: 9, facing: "S" },
     { wing: "medya", col: 10, row: 14, facing: "E" },
     { wing: "medya", col: 10, row: 16, facing: "E" },
     { wing: "medya", col: 5, row: 13, facing: "S" },
     { wing: "medya", col: 7, row: 13, facing: "S" },
 
-    // Halkla İlişkiler ve Reklamcılık (13 panels)
+    // Halkla İlişkiler ve Reklamcılık (32 panels)
     { wing: "halkla", col: 17, row: 0, facing: "S" },
-    { wing: "halkla", col: 20, row: 0, facing: "S" },
+    { wing: "halkla", col: 19, row: 0, facing: "S" },
+    { wing: "halkla", col: 21, row: 0, facing: "S" },
     { wing: "halkla", col: 23, row: 0, facing: "S" },
-    { wing: "halkla", col: 26, row: 0, facing: "S" },
+    { wing: "halkla", col: 25, row: 0, facing: "S" },
+    { wing: "halkla", col: 27, row: 0, facing: "S" },
     { wing: "halkla", col: 29, row: 0, facing: "S" },
-    { wing: "halkla", col: 32, row: 0, facing: "S" },
-    { wing: "halkla", col: 25, row: 5, facing: "S" },
+    { wing: "halkla", col: 31, row: 0, facing: "S" },
+    { wing: "halkla", col: 33, row: 0, facing: "S" },
+    { wing: "halkla", col: 35, row: 0, facing: "S" },
+    { wing: "halkla", col: 37, row: 0, facing: "S" },
+    { wing: "halkla", col: 24, row: 5, facing: "S" },
+    { wing: "halkla", col: 26, row: 5, facing: "S" },
+    { wing: "halkla", col: 23, row: 6, facing: "E" },
+    { wing: "halkla", col: 23, row: 8, facing: "E" },
     { wing: "halkla", col: 19, row: 9, facing: "S" },
     { wing: "halkla", col: 21, row: 9, facing: "S" },
-    { wing: "halkla", col: 23, row: 7, facing: "E" },
-    { wing: "halkla", col: 28, row: 13, facing: "S" },
-    { wing: "halkla", col: 30, row: 13, facing: "S" },
-    { wing: "halkla", col: 32, row: 13, facing: "S" },
+    { wing: "halkla", col: 28, row: 8, facing: "E" },
+    { wing: "halkla", col: 27, row: 13, facing: "S" },
+    { wing: "halkla", col: 29, row: 13, facing: "S" },
+    { wing: "halkla", col: 31, row: 13, facing: "S" },
+    { wing: "halkla", col: 33, row: 13, facing: "S" },
+    { wing: "halkla", col: 35, row: 13, facing: "S" },
+    { wing: "halkla", col: 37, row: 13, facing: "S" },
+    { wing: "halkla", col: 31, row: 18, facing: "S" },
+    { wing: "halkla", col: 33, row: 18, facing: "S" },
+    { wing: "halkla", col: 35, row: 18, facing: "S" },
+    { wing: "halkla", col: 37, row: 18, facing: "S" },
+    { wing: "halkla", col: 31, row: 24, facing: "S" },
+    { wing: "halkla", col: 33, row: 24, facing: "S" },
+    { wing: "halkla", col: 35, row: 24, facing: "S" },
+    { wing: "halkla", col: 37, row: 24, facing: "S" },
 
-    // Görsel İletişim Tasarımı (13 panels)
+    // Görsel İletişim Tasarımı (17 panels)
     { wing: "gorsel", col: 0, row: 18, facing: "E" },
     { wing: "gorsel", col: 0, row: 23, facing: "E" },
-    { wing: "gorsel", col: 0, row: 26, facing: "E" },
+    { wing: "gorsel", col: 0, row: 25, facing: "E" },
+    { wing: "gorsel", col: 0, row: 27, facing: "E" },
     { wing: "gorsel", col: 11, row: 19, facing: "S" },
     { wing: "gorsel", col: 13, row: 19, facing: "S" },
     { wing: "gorsel", col: 19, row: 19, facing: "S" },
     { wing: "gorsel", col: 21, row: 19, facing: "S" },
-    { wing: "gorsel", col: 3, row: 21, facing: "S" },
+    { wing: "gorsel", col: 2, row: 21, facing: "S" },
+    { wing: "gorsel", col: 4, row: 21, facing: "S" },
     { wing: "gorsel", col: 6, row: 21, facing: "S" },
-    { wing: "gorsel", col: 8, row: 25, facing: "S" },
+    { wing: "gorsel", col: 6, row: 25, facing: "S" },
+    { wing: "gorsel", col: 9, row: 25, facing: "S" },
     { wing: "gorsel", col: 12, row: 25, facing: "S" },
-    { wing: "gorsel", col: 21, row: 24, facing: "S" },
+    { wing: "gorsel", col: 20, row: 24, facing: "S" },
+    { wing: "gorsel", col: 23, row: 24, facing: "S" },
     { wing: "gorsel", col: 26, row: 24, facing: "S" },
   ]
 
