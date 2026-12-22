@@ -1,7 +1,7 @@
 import type { Show } from "./model"
 
 export const COLS = 37
-export const ROWS = 26
+export const ROWS = 28
 export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
