@@ -3900,26 +3900,18 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       </div>
 
       <div className="galleryControls">
-        <button type="button" className="primary" onClick={onExit}>
-          <Compass size={16} /> Akış
-        </button>
-      </div>
-
-      {(nearMailbox || nearSamovar || nearby) && (
-        <div className="galleryBottom">
-          {nearMailbox ? (
+        {(nearMailbox || nearSamovar || nearby) && (
+          nearMailbox ? (
             <button type="button" className="primary galleryPrompt" onClick={openMailbox}>
-              <Mail size={18} />
-              <span>
-                <b>Hatıra Defteri</b> · Not Bırak
-              </span>
+              <Mail size={20} />
+              <span className="galleryPromptTitle">Hatıra Defteri</span>
+              <span className="galleryPromptAct">Not Bırak</span>
             </button>
           ) : nearSamovar ? (
             <button type="button" className="primary galleryPrompt" onClick={takeOrSipTea}>
-              <Coffee size={18} />
-              <span>
-                <b>Semaver</b> · {hasTea ? "Çaydan Yudum Al" : "Çay Al"}
-              </span>
+              <Coffee size={20} />
+              <span className="galleryPromptTitle">Semaver</span>
+              <span className="galleryPromptAct">{hasTea ? "Yudum Al" : "Çay Al"}</span>
             </button>
           ) : (
             nearby && (
@@ -3928,16 +3920,19 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                 className="primary galleryPrompt"
                 onClick={() => setSelected(nearby)}
               >
-                <Film size={18} />
-                <span>
-                  <b>{nearby.show ? nearby.show.title : `Proje ${nearby.index + 1}`}</b> ·{" "}
-                  {nearby.show ? "İzle" : "İncele"}
+                <Film size={20} />
+                <span className="galleryPromptTitle">
+                  {nearby.show ? nearby.show.title : `Proje ${nearby.index + 1}`}
                 </span>
+                <span className="galleryPromptAct">{nearby.show ? "İzle" : "İncele"}</span>
               </button>
             )
-          )}
-        </div>
-      )}
+          )
+        )}
+        <button type="button" className="primary galleryExitBtn" onClick={onExit}>
+          <Compass size={16} /> Akış
+        </button>
+      </div>
 
       {mailboxOpen && (
         <div className="shade galleryShade" onClick={() => setMailboxOpen(false)}>
