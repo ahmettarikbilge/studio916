@@ -7,7 +7,7 @@ import {api} from './api-client'
 export function Spaces({data,reload}:{data:Data;reload:()=>Promise<void>}){
  const [input,set]=useState(''),[keys,reveal]=useState<Access[]>([]),[msg,tell]=useState(''),[busy,lock]=useState(false)
  const spaces=data.spaces||[], bytes=data.bytes||0
- async function update(action:string,numbers:(string|{number:string;name?:string})[]=[]){
+ async function update(action:string,numbers:(string|{number:string;name?:string;tc?:string})[]=[]){
   if(busy)return
   if(action==='reset'&&!confirm('Önceki kod geçersiz olacak. Yeni kod oluşturulsun mu?'))return
   lock(true);tell('')
@@ -16,10 +16,11 @@ export function Spaces({data,reload}:{data:Data;reload:()=>Promise<void>}){
    else{
     const result=await api('?op=spaces',{action,numbers})
     if(action==='add'||action==='reset'){
-     const added:Access[]=result.keys
-     reveal(old=>[...added,...old.filter(k=>!added.some(n=>n.number===k.number))])
+     const added:Access[]=result.keys||[]
+     const savedCount:number=result.savedCount??added.length
+     if(added.length)reveal(old=>[...added,...old.filter(k=>!added.some(n=>n.number===k.number))])
      if(action==='add')set('')
-     tell(added.length?added.length+' kişisel kod hazır.':'Bu numaralar zaten kayıtlı.')
+     tell(savedCount?savedCount+' öğrenci alanı şifreli olarak kaydedildi.':'Değişiklik yapılmadı.')
     }
    }
    await reload()
@@ -27,8 +28,15 @@ export function Spaces({data,reload}:{data:Data;reload:()=>Promise<void>}){
  }
  function parseLines(raw:string){
   return raw.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-   const match=/^([A-Za-z0-9]+)(?:[\t ,;]+(.+))?$/.exec(line)
-   return match?{number:match[1].toUpperCase(),name:(match[2]||'').trim()}:{number:line.toUpperCase(),name:''}
+   const parts=line.split(/[\t,;]+|\s+/).map(s=>s.trim()).filter(Boolean)
+   const number=(parts[0]||'').toUpperCase()
+   let tc=''
+   const nameParts:string[]=[]
+   for(let i=1;i<parts.length;i++){
+    if(!tc&&/^\d{11}$/.test(parts[i]))tc=parts[i]
+    else nameParts.push(parts[i])
+   }
+   return {number,name:nameParts.join(' '),tc}
   })
  }
  async function copy(value:string){try{await navigator.clipboard.writeText(value);tell('Kopyalandı.')}catch{tell('Kodu seçip kopyalayabilirsiniz.')}}
@@ -37,9 +45,9 @@ export function Spaces({data,reload}:{data:Data;reload:()=>Promise<void>}){
  <progress value={bytes} max={sizeLimit}/>
  <small>{(bytes/1e9).toFixed(2)} / 8 GB · {spaces.length} öğrenci alanı</small>
  <details><summary><UsersRound size={18}/> Öğrenci alanlarını yönet</summary>
- <p>Her satıra bir öğrenci numarası (isteğe bağlı yanında adı) yazın veya tablodan yapıştırın.</p>
- <label>Öğrenci numaraları<textarea value={input} onChange={ev=>set(ev.target.value)} placeholder={"23LHIR039 SİNEM\n23LMIT010 İCLAL"} maxLength={4000}/></label>
- <button className="secondary" disabled={busy||!input.trim()} onClick={()=>update('add',parseLines(input))}><KeyRound size={17}/>Kişisel kod oluştur</button>
+ <p>Her satıra <b>Öğrenci No · T.C. No · Ad Soyad</b> yazın veya Excel/OBS'den doğrudan yapıştırın. T.C. numaraları anında SHA-256 ile şifrelenir, açık olarak saklanmaz.</p>
+ <label>Öğrenci listesi<textarea value={input} onChange={ev=>set(ev.target.value)} placeholder={"23LHIR039 12345678901 SİNEM TAĞHANLI\n23LMIT010 10987654321 İCLAL ŞARKO"} maxLength={8000}/></label>
+ <button className="secondary" disabled={busy||!input.trim()} onClick={()=>update('add',parseLines(input))}><KeyRound size={17}/>Öğrenci alanlarını kaydet</button>
  {msg&&<p role="status" className="message">{msg}</p>}
  {keys.length>0&&<div className="keys"><strong>Kodları şimdi kaydedin</strong><p>Panel kapanınca kodlar tekrar gösterilmez. Her öğrenciye yalnızca kendi kodunu iletin.</p>
  {keys.map(k=><button key={k.number} onClick={()=>copy(k.code)}><span>{k.number}{k.name?' · '+k.name:''}<br/><code>{k.code}</code></span><Copy size={16}/></button>)}

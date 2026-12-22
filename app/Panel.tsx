@@ -1,6 +1,6 @@
 "use client"
 import {useEffect,useState,type FormEvent} from 'react'
-import {Plus,Trash2,Film,KeyRound,GraduationCap,CloudUpload} from 'lucide-react'
+import {Plus,Trash2,Film,KeyRound,GraduationCap,CloudUpload,Pencil} from 'lucide-react'
 import {chunk,departments,urlFor,maxVideo,maxPoster,type Show,type Data,type Access} from './model'
 import {api} from './api-client'
 import {Spaces} from './Spaces'
@@ -35,6 +35,7 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  const [access,grant]=useState<Access>(),[personal,showMine]=useState<Data>()
  const [poster,setPoster]=useState<File>(),[videos,attach]=useState<(File|undefined)[]>([]),[compressing,lock]=useState(false)
  const [members,setMembers]=useState([0]),[serial,advance]=useState(1)
+ const [editingId,setEditingId]=useState(''),[editTitle,setEditTitle]=useState(''),[editPoster,setEditPoster]=useState<File>(),[editVideo,setEditVideo]=useState<File>()
  const preview=usePreview(poster)
  useEffect(()=>{
   const err=new URLSearchParams(location.search).get('auth_error')
@@ -56,21 +57,21 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
   ev.preventDefault()
   const fd=new FormData(ev.currentTarget)
   const key={number:String(fd.get('number')).trim().toUpperCase(),code:String(fd.get('personal')).replace(/[\s-]/g,'').toUpperCase()}
-  if(!/^[A-Z0-9]{3,24}$/.test(key.number)||!/^[A-F0-9]{20}$/.test(key.code)){setMsg('Numara ve kişisel kodu kontrol edin.');return}
+  if(!/^[A-Z0-9]{3,24}$/.test(key.number)||!/^(\d{11}|[A-F0-9]{20})$/.test(key.code)){setMsg('Öğrenci numaranızı ve 11 haneli T.C. Kimlik Numaranızı kontrol edin.');return}
   setBusy(true);setMsg('')
   try{showMine(await api('?op=space',{},key));grant(key)}catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
  }
  if(!access&&!admin)return <section className="student">
  <div className="meta"><GraduationCap size={18}/> Dijital İçerik Tasarımı</div>
  <h2>Öğrenci girişi</h2>
- <p>Ekibinizin teslim alanını açmak için öğrenci numaranızı ve size verilen kişisel kodu girin.</p>
+ <p>Kendi eserlerinizi görüntülemek, değiştirmek veya kaldırmak için öğrenci numaranızı ve T.C. Kimlik Numaranızı girin.</p>
  <form onSubmit={enter}>
  <label>Öğrenci numarası<input name="number" required placeholder="Örn. 23LHIR039" maxLength={24} autoCapitalize="characters" autoComplete="username"/></label>
- <label>Kişisel teslim kodu<input name="personal" required type="password" autoComplete="current-password" placeholder="20 karakterli kod" maxLength={32}/></label>
+ <label>T.C. Kimlik Numarası<input name="personal" required type="password" inputMode="numeric" autoComplete="current-password" placeholder="11 haneli T.C. No" maxLength={32}/></label>
  {msg&&<p role="alert" className="message">{msg}</p>}
- <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Teslim alanımı aç'}</button>
+ <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Alanımı aç'}</button>
  </form>
- <small>Öğrenciler için hesap açmak gerekmez. Kodunuzu unuttuysanız öğretim elemanınızdan yenisini isteyin.</small>
+ <small>T.C. Kimlik Numaranız açık metin olarak saklanmaz; yalnızca tek yönlü şifreli özetiyle doğrulanır.</small>
  {initial.account?<><p>{initial.account}</p><a href={logout} target="_top">Hesaptan çık</a>
  {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi · Google</a>}
  </section>
@@ -102,7 +103,47 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
      }
     }
    }catch(error){await api('?op=discard&id='+id,{},access).catch(()=>{});throw error}
-   changeForm(false);setMsg('Teslim alındı. Onay verilene kadar yalnızca incelemeye açık.');setFilter('')
+   changeForm(false);setMsg('Eseriniz anında yayına alındı.');setFilter('')
+  })
+ }
+ async function uploadReplace(id:string,fileIdx:number,file:File){
+  await api('?op=replaceStart&id='+id,{file:fileIdx,size:file.size},access)
+  let sent=0
+  for(let k=0;k<file.size;k+=chunk){
+   const part=file.slice(k,k+chunk)
+   await api('?op=replaceUpload&id='+id+'&file='+fileIdx+'&part='+(k/chunk),part,access)
+   sent+=part.size
+   setProgress(Math.round(sent*100/file.size))
+  }
+ }
+ function saveEdit(s:Show,ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault()
+  run(async()=>{
+   const nextTitle=editTitle.trim()
+   if(!nextTitle&&!editPoster&&!editVideo)throw Error('Değiştirmek için başlık, afiş veya video seçin.')
+   if(editPoster){
+    if(editPoster.size>maxPoster||!['image/jpeg','image/png','image/webp'].includes(editPoster.type))throw Error('En fazla 3 MB JPEG, PNG veya WebP afiş seçin.')
+   }
+   if(editVideo){
+    setMsg('Yeni video kontrol ediliyor…')
+    await checkVideo(editVideo)
+   }
+   if(nextTitle&&nextTitle!==s.title){
+    setMsg('Başlık güncelleniyor…')
+    await api('?op=update&id='+s.id,{title:nextTitle},access)
+   }
+   if(editPoster){
+    setMsg('Yeni afiş yükleniyor…')
+    setProgress(0)
+    await uploadReplace(s.id,0,editPoster)
+   }
+   if(editVideo){
+    setMsg('Yeni video yükleniyor…')
+    setProgress(0)
+    await uploadReplace(s.id,1,editVideo)
+   }
+   setEditingId('');setEditTitle('');setEditPoster(undefined);setEditVideo(undefined);setProgress(0)
+   setMsg('Değişiklikler anında canlıya yansıtıldı.')
   })
  }
  function review(s:Show,status:string,feedback:string){run(async()=>{await api('?op=review&id='+s.id,{status,feedback});setMsg(s.title+' · '+labels[status])})}
@@ -131,12 +172,12 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  <label>Dikey afiş · JPEG, PNG veya WebP · 3 MB<input type="file" accept="image/jpeg,image/png,image/webp" required onChange={ev=>setPoster(ev.target.files?.[0])}/></label>
  {preview&&<img src={preview} alt="Afiş önizlemesi" className="mini"/>}
  <p>9:16 dikey MP4 · En fazla 200 MB / bölüm</p>
- <small>Önerilen boyut 95 MB veya daha az. Desteklenen tarayıcılarda videoyu göndermeden küçültebilirsiniz. Orijinal dosya değişmez.</small>
+ <small>Mobil veride hızlı açılması için önerilen boyut 25 MB veya daha az. Desteklenen tarayıcılarda videoyu göndermeden küçültebilirsiniz. Orijinal dosya değişmez.</small>
  {Array.from({length:count},(_,i)=><VideoField key={i} index={i} busy={compressing} onBusy={lock} onChange={f=>attach(prev=>{const next=[...prev];next[i]=f;return next})}/>)}
  {free>1&&<button className="secondary wide" type="button" disabled={compressing} onClick={()=>{setCount(count===1?2:1);attach(v=>v.slice(0,1))}}>{count===1?'İkinci bölümü ekle':'İkinci bölümü çıkar'}</button>}
  <div className="quota"><span>Toplam yükleme</span><strong>{mb((poster?.size||0)+videos.reduce((n,f)=>n+(f?.size||0),0))}</strong></div>
  <label className="check"><input required type="checkbox" name="permission"/>Ekip üyelerinin adları, afiş ve videolar için herkese açık yayın izni aldım. Görüntü ve müzik haklarını kontrol ettim.</label>
- <button type="submit" disabled={compressing||busy||videos.some(f=>f&&f.size>maxVideo)} className="primary wide">{busy?'Yükleniyor… '+progress+'%':'Akademisyen onayına gönder'}</button>
+ <button type="submit" disabled={compressing||busy||videos.some(f=>f&&f.size>maxVideo)} className="primary wide">{busy?'Yükleniyor… '+progress+'%':'Yükle ve hemen yayınla'}</button>
  {busy&&<progress value={progress} max={100}/>}
  </fieldset></form>:null}
  {msg&&<p role="status" className="message">{msg}</p>}
@@ -151,7 +192,21 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  <label>Özel geri bildirim<textarea name="note" maxLength={500} defaultValue={s.feedback}/></label>
  <div className="row"><button disabled={busy} className="primary" value={s.status==='live'?'review':'live'}>{s.status==='live'?'Yayından kaldır':'Yayınla'}</button><button disabled={busy} value="revision">Revizyon iste</button></div></form>}
  {s.status==='revision'&&<p>Geri bildirimi kaydedin. Eski teslimi kaldırıp düzeltilmiş halini yeniden yükleyebilirsiniz.</p>}
- {['upload','revision'].includes(s.status)&&<button disabled={busy} onClick={()=>{if(confirm('Bu teslim ve dosyaları kalıcı olarak silinsin mi?'))run(async()=>{await api('?op=discard&id='+s.id,{},access)})}}><Trash2 size={17}/> Teslimi sil</button>}
+ <div className="row" style={{marginTop:10}}>
+  <button type="button" className="secondary" disabled={busy||compressing} onClick={()=>{
+   if(editingId===s.id){setEditingId('');setEditPoster(undefined);setEditVideo(undefined)}
+   else{setEditingId(s.id);setEditTitle(s.title);setEditPoster(undefined);setEditVideo(undefined);setMsg('')}
+  }}><Pencil size={16}/> {editingId===s.id?'Vazgeç':'Değiştir'}</button>
+  <button type="button" disabled={busy||compressing} onClick={()=>{if(confirm('Bu eser ve dosyaları kalıcı olarak kaldırılsın mı?'))run(async()=>{await api('?op=discard&id='+s.id,{},access);setMsg(s.title+' kaldırıldı.')})}}><Trash2 size={16}/> Kaldır</button>
+ </div>
+ {editingId===s.id&&<form onSubmit={ev=>saveEdit(s,ev)} style={{marginTop:12}}><fieldset disabled={busy}>
+  <label>Eser adı<input value={editTitle} onChange={ev=>setEditTitle(ev.target.value)} required maxLength={80}/></label>
+  <label>Yeni afiş (isteğe bağlı · JPEG/PNG/WebP · 3 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={ev=>setEditPoster(ev.target.files?.[0])}/></label>
+  <p style={{margin:'8px 0 4px'}}>Yeni 9:16 MP4 video (isteğe bağlı)</p>
+  <VideoField index={0} busy={compressing} onBusy={lock} onChange={f=>setEditVideo(f)}/>
+  <button type="submit" className="primary wide" disabled={busy||compressing||(editVideo&&editVideo.size>maxVideo)}>{busy?'Güncelleniyor… '+progress+'%':'Anında güncelle'}</button>
+  {busy&&progress>0&&<progress value={progress} max={100}/>}
+ </fieldset></form>}
  </details>)}</>}
  </section>
 }
