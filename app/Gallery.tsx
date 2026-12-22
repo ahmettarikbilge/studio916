@@ -30,6 +30,7 @@ function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
 import { urlFor, type Show } from "./model"
 import {
   COLS,
+  HERMES,
   MAILBOX,
   ROWS,
   SAMOVAR,
@@ -2033,8 +2034,9 @@ function drawHermesStatue(
   row: number,
   statueImg: HTMLImageElement | null,
   statueShadow: HTMLCanvasElement | null,
-) {
-  if (!statueImg || !statueImg.complete || statueImg.naturalWidth === 0) return
+  highlighted: boolean,
+): MailboxHit | null {
+  if (!statueImg || !statueImg.complete || statueImg.naturalWidth === 0) return null
   const base = isoToScreen(col + 1, row + 1)
   const w = 50
   const h = w * (statueImg.naturalHeight / statueImg.naturalWidth)
@@ -2051,10 +2053,21 @@ function drawHermesStatue(
     ctx.restore()
   }
 
+  if (highlighted) {
+    ctx.save()
+    ctx.strokeStyle = "rgba(255, 209, 146, 0.85)"
+    ctx.lineWidth = 1.8
+    ctx.beginPath()
+    ctx.ellipse(bx, by - 4, 18, 9, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
+
   const prevSmooth = ctx.imageSmoothingEnabled
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(statueImg, Math.round(bx - w / 2), Math.round(by - h), Math.round(w), Math.round(h))
   ctx.imageSmoothingEnabled = prevSmooth
+  return { cx: bx, cy: Math.round(by - h * 0.5), rx: 24, ry: Math.round(h * 0.52) }
 }
 
 function drawFloorWallShadow(
@@ -2489,6 +2502,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
     pendingSlot: null as PanelSlot | null,
     pendingMailbox: false,
     pendingSamovar: false,
+    pendingHermes: false,
     targetMarker: null as { col: number; row: number; ttl: number } | null,
   })
   const cameraRef = useRef({
@@ -2519,6 +2533,9 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const samovarHitRef = useRef<MailboxHit | null>(null)
   const hoverSamovarRef = useRef(false)
   const nearSamovarRef = useRef(false)
+  const hermesHitRef = useRef<MailboxHit | null>(null)
+  const hoverHermesRef = useRef(false)
+  const nearHermesRef = useRef(false)
   const teaRef = useRef({
     sipsLeft: 0,
     sipping: 0,
@@ -2624,6 +2641,9 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const [nearMailbox, setNearMailbox] = useState(false)
   const [hoverSamovar, setHoverSamovar] = useState(false)
   const [nearSamovar, setNearSamovar] = useState(false)
+  const [hoverHermes, setHoverHermes] = useState(false)
+  const [nearHermes, setNearHermes] = useState(false)
+  const [hermesOpen, setHermesOpen] = useState(false)
   const [hasTea, setHasTea] = useState(false)
   const [mailboxOpen, setMailboxOpen] = useState(false)
   const [notes, setNotes] = useState<GuestbookNote[]>([])
@@ -3023,12 +3043,13 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       if (ev.key === "Escape") {
         if (reelCommentsOpen) setReelCommentsOpen(false)
         else if (reelInfoOpen) setReelInfoOpen(false)
+        else if (hermesOpen) setHermesOpen(false)
         else if (mailboxOpen) setMailboxOpen(false)
         else if (selected) setSelected(null)
         else onExit()
         return
       }
-      if (mailboxOpen || reelCommentsOpen || reelInfoOpen) return
+      if (mailboxOpen || hermesOpen || reelCommentsOpen || reelInfoOpen) return
       if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         if (ev.key === "+" || ev.key === "=" || ev.code === "NumpadAdd") {
           ev.preventDefault()
@@ -3071,6 +3092,9 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
         if (nearMailbox) {
           ev.preventDefault()
           openMailbox()
+        } else if (nearHermes) {
+          ev.preventDefault()
+          setHermesOpen(true)
         } else if (nearSamovar) {
           ev.preventDefault()
           takeOrSipTea()
@@ -3087,7 +3111,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [mailboxOpen, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
+  }, [hermesOpen, mailboxOpen, nearHermes, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -3230,6 +3254,9 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
           } else if (p.path.length === 0 && p.pendingSamovar) {
             p.pendingSamovar = false
             takeOrSipTea()
+          } else if (p.path.length === 0 && p.pendingHermes) {
+            p.pendingHermes = false
+            setHermesOpen(true)
           }
         } else {
           p.col += (dx / dist) * speed * dt
@@ -3517,6 +3544,10 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
         const isNearSm = smDist < 2.15
         nearSamovarRef.current = isNearSm
         setNearSamovar((prev) => (prev === isNearSm ? prev : isNearSm))
+        const hmDist = Math.hypot(p.col - (HERMES.col + 0.5), p.row - (HERMES.row + 0.5))
+        const isNearHm = hmDist < 2.15
+        nearHermesRef.current = isNearHm
+        setNearHermes((prev) => (prev === isNearHm ? prev : isNearHm))
       }
 
       // Render crisp HD-2D museum scene
@@ -3629,7 +3660,14 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
           } else if (kind === "bistro") {
             drawBistroTable(ctx, c, r, t)
           } else if (kind === "hermes") {
-            drawHermesStatue(ctx, c, r, hermesImgRef.current, hermesShadowRef.current)
+            hermesHitRef.current = drawHermesStatue(
+              ctx,
+              c,
+              r,
+              hermesImgRef.current,
+              hermesShadowRef.current,
+              hoverHermesRef.current || nearHermesRef.current,
+            )
           }
         }
 
@@ -3749,6 +3787,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
     slot: PanelSlot | null = null,
     toMailbox = false,
     toSamovar = false,
+    toHermes = false,
   ) {
     const p = playerRef.current
     const path = findPath(map.grid, p.col, p.row, goalCol, goalRow)
@@ -3756,12 +3795,14 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       if (slot) setSelected(slot)
       else if (toMailbox) openMailbox()
       else if (toSamovar) takeOrSipTea()
+      else if (toHermes) setHermesOpen(true)
       return
     }
     p.path = path
     p.pendingSlot = slot
     p.pendingMailbox = toMailbox
     p.pendingSamovar = toSamovar
+    p.pendingHermes = toHermes
     const end = path[path.length - 1]
     p.targetMarker = { col: end.col, row: end.row, ttl: 1.1 }
   }
@@ -3776,19 +3817,31 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
     return Boolean(sm && Math.abs(wx - sm.cx) <= sm.rx && Math.abs(wy - sm.cy) <= sm.ry)
   }
 
+  function isHitHermes(wx: number, wy: number) {
+    const hm = hermesHitRef.current
+    return Boolean(hm && Math.abs(wx - hm.cx) <= hm.rx && Math.abs(wy - hm.cy) <= hm.ry)
+  }
+
   function handleTapAt(wx: number, wy: number) {
     if (isHitMailbox(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (MAILBOX.col + 0.5), p.row - (MAILBOX.row + 0.5))
       if (dist < 2.2) openMailbox()
-      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true, false)
+      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true, false, false)
       return
     }
     if (isHitSamovar(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (SAMOVAR.col + 0.5), p.row - (SAMOVAR.row + 0.5))
       if (dist < 2.15) takeOrSipTea()
-      else walkTo(SAMOVAR.viewCol, SAMOVAR.viewRow, null, false, true)
+      else walkTo(SAMOVAR.viewCol, SAMOVAR.viewRow, null, false, true, false)
+      return
+    }
+    if (isHitHermes(wx, wy)) {
+      const p = playerRef.current
+      const dist = Math.hypot(p.col - (HERMES.col + 0.5), p.row - (HERMES.row + 0.5))
+      if (dist < 2.15) setHermesOpen(true)
+      else walkTo(HERMES.viewCol, HERMES.viewRow, null, false, false, true)
       return
     }
     const hit = findHitSlot(wx, wy)
@@ -3881,6 +3934,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
         p.pendingSlot = null
         p.pendingMailbox = false
         p.pendingSamovar = false
+        p.pendingHermes = false
         p.targetMarker = null
       }
       if (js.active) {
@@ -3906,7 +3960,12 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       hoverSamovarRef.current = smHit
       setHoverSamovar(smHit)
     }
-    const hit = mbHit || smHit ? null : findHitSlot(wx, wy)
+    const hmHit = mbHit || smHit ? false : isHitHermes(wx, wy)
+    if (hoverHermesRef.current !== hmHit) {
+      hoverHermesRef.current = hmHit
+      setHoverHermes(hmHit)
+    }
+    const hit = mbHit || smHit || hmHit ? null : findHitSlot(wx, wy)
     const id = hit ? hit.index : null
     if (hoverIdRef.current !== id) {
       hoverIdRef.current = id
@@ -4044,7 +4103,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       <canvas
         ref={canvasRef}
         className="galleryCanvas"
-        style={{ cursor: hoveredSlot || hoverMailbox || hoverSamovar ? "pointer" : "crosshair" }}
+        style={{ cursor: hoveredSlot || hoverMailbox || hoverSamovar || hoverHermes ? "pointer" : "crosshair" }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -4065,12 +4124,18 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
       </div>
 
       <div className="galleryControls">
-        {(nearMailbox || nearSamovar || nearby) && (
+        {(nearMailbox || nearHermes || nearSamovar || nearby) && (
           nearMailbox ? (
             <button type="button" className="primary galleryPrompt" onClick={openMailbox}>
               <Mail size={20} />
               <span className="galleryPromptTitle">Hatıra Defteri</span>
               <span className="galleryPromptAct">Not Bırak</span>
+            </button>
+          ) : nearHermes ? (
+            <button type="button" className="primary galleryPrompt" onClick={() => setHermesOpen(true)}>
+              <Info size={20} />
+              <span className="galleryPromptTitle">Hermes</span>
+              <span className="galleryPromptAct">Oku</span>
             </button>
           ) : nearSamovar ? (
             <button type="button" className="primary galleryPrompt" onClick={takeOrSipTea}>
@@ -4283,6 +4348,40 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                 </div>
               )
             })()}
+          </div>
+        </div>
+      )}
+
+      {hermesOpen && (
+        <div className="shade galleryShade" onClick={() => setHermesOpen(false)}>
+          <div
+            className="drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hermes Heykeli"
+            style={{ maxWidth: 460, borderRadius: 22 }}
+            onClick={(ev) => ev.stopPropagation()}
+          >
+            <div className="drawerTop">
+              <div>
+                <h2>Hermes</h2>
+                <small style={{ color: "var(--gold)", fontSize: 12 }}>
+                  İletişimin, Ticaretin ve Geçişlerin Habercisi
+                </small>
+              </div>
+              <button autoFocus type="button" aria-label="Kapat" onClick={() => setHermesOpen(false)}>
+                <X />
+              </button>
+            </div>
+            <p style={{ lineHeight: 1.65, fontSize: 14.5, color: "#e8e3d8", marginTop: 4 }}>
+              Antik Yunan mitolojisinde Olympos&apos;un kanatlı sandaletli habercisi <b>Hermes</b>, yalnızca tanrılar
+              ile insanlar arasında değil; fikirler, sınırlar ve <b>ticaret</b> yolları arasında da köprü kuran zekâ ve{" "}
+              <b>iletişim</b> tanrısıdır. Hızı, çevikliği ve dilin inceliklerine olan hâkimiyetiyle bilginin dolaşımını
+              simgeleyen Hermes&apos;in mirası, bugün de anlamı ve aklı (<i>nous</i>) taşıyan dijital habercilerde —{" "}
+              <b>Nous</b>&apos;un <b>Hermes</b> ajanı gibi modern zekâlarda — yaşamaya devam ediyor. Bu sergide duran
+              mermer sureti, hem fakültemizin iletişim ve ticaret ruhuna hem de insan yaratıcılığıyla yapay zekânın
+              ortak haberciliğine küçük bir selamdır.
+            </p>
           </div>
         </div>
       )}

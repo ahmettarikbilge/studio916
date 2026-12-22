@@ -8,6 +8,7 @@ export const WALL_H = 64
 export const SPAWN = { col: 16.5, row: 17.2 }
 export const MAILBOX = { col: 28, row: 18, viewCol: 28, viewRow: 19 }
 export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
+export const HERMES = { col: 6, row: 6, viewCol: 6, viewRow: 7 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
@@ -192,7 +193,7 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     { col: 34, row: 9, kind: "bistro" },
     { col: 36, row: 10, kind: "bistro" },
     { col: 30, row: 10, kind: "bistro" },
-    { col: 6, row: 6, kind: "hermes" },
+    { col: HERMES.col, row: HERMES.row, kind: "hermes" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
   for (let r = 4; r <= 5; r++) {
