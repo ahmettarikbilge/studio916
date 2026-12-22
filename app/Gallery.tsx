@@ -46,6 +46,7 @@ import { buildMuseumTextures, type MuseumTexturePack } from "./museum-textures"
 
 type GalleryProps = {
   shows: Show[]
+  likeCounts?: Record<string, number>
   onWatch: (show: Show, episodeIndex?: number) => void
   onExit: () => void
 }
@@ -2149,11 +2150,11 @@ function drawPaintingOnWall(
   return { slot, cx, cy, rx: 19, ry: 22 }
 }
 
-export function Gallery({ shows, onWatch, onExit }: GalleryProps) {
+export function Gallery({ shows, likeCounts, onWatch, onExit }: GalleryProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
-  const map = useMemo(() => buildMuseumMap(shows), [shows])
+  const map = useMemo(() => buildMuseumMap(shows, likeCounts), [shows, likeCounts])
 
   const playerRef = useRef({
     col: SPAWN.col,

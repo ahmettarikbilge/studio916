@@ -5,7 +5,7 @@ import {Panel} from './Panel'
 import {Gallery} from './Gallery'
 import {usePwaInit} from './InstallApp'
 import {api} from './api-client'
-import {departments,urlFor,type Show,type Data} from './model'
+import {departments,urlFor,thumbFor,type Show,type Data} from './model'
 import stories from './stories.json'
 const examples:Show[]=stories.map((row,i)=>{
  const [title,genre,dept,story,lines]=row as [string,string,string,string,string[][]]
@@ -52,14 +52,17 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  usePwaInit()
  const [data,setData]=useState(empty),[shuffledFeed,setShuffledFeed]=useState<Show[]>([]),[idx,index]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
- const [likes,like]=useState<string[]>([]),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
+ const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
- const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef('')
+ const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),leaveTimer=useRef(0),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
  const galleryShows=data.items.length?data.items:examples
  const feed=shuffledFeed.length?shuffledFeed:galleryShows
  const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
  const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
+ const nextFeedShow=feed.length>1?feed[(idx+1)%feed.length]:null
+ const nextSrc=playing&&ep+1<s.episodes.length?urlFor(s,ep+2):nextFeedShow?urlFor(nextFeedShow,1):''
+ const nextPoster=nextFeedShow?urlFor(nextFeedShow,0):''
  const isLiked=likes.includes(s.id)
  function tell(m:string){notify(m);clearTimeout(alarm.current);alarm.current=window.setTimeout(()=>notify(''),2200)}
  async function load(reshuffle=false){
@@ -81,6 +84,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  async function reload(){await load(true);index(0);episode(-1)}
  async function loadViews(){try{const r=await fetch('/api/views',{cache:'no-store'});if(r.ok){const j=await r.json() as {views?:Record<string,number>};if(j.views)setViews(j.views)}}catch{}}
+ async function loadLikes(){try{const r=await fetch('/api/likes',{cache:'no-store'});if(r.ok){const j=await r.json() as {likes?:Record<string,number>};if(j.likes)setLikeCounts(j.likes)}}catch{}}
  async function recordView(id:string){
   if(!id||viewedRef.current.has(id))return
   viewedRef.current.add(id)
@@ -92,7 +96,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  function formatViews(n:number){if(n>=1000000)return (n/1000000).toFixed(1).replace(/\.0$/,'')+'M';if(n>=1000)return (n/1000).toFixed(1).replace(/\.0$/,'')+'B';return String(n)}
  useEffect(()=>{
-   like(read('likes',[]));void loadViews()
+   like(read('likes',[]));void loadViews();void loadLikes()
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
@@ -104,8 +108,33 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  },[])
  useEffect(()=>{
   const last=read(s.id,{});setResume(last.ep>=0&&last.ep<s.episodes.length?last.ep:0)
-  seek(0);length(0);pause(false);show(true)
+  seek(0);length(0);pause(false);show(true);setReadyForNext(false);setBuffering(true)
  },[s.id,ep])
+ useEffect(()=>{
+  if(!nextPoster||mode!=='feed')return
+  const img=new Image()
+  img.src=nextPoster
+ },[nextPoster,mode])
+ useEffect(()=>{
+  if(!readyForNext||warmedThumbsRef.current||!data.items.length)return
+  if((navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)return
+  warmedThumbsRef.current=true
+  let cancelled=false
+  const urls=data.items.map(item=>thumbFor(item))
+  let i=0
+  const pump=()=>{
+   if(cancelled||i>=urls.length)return
+   const end=Math.min(i+6,urls.length)
+   for(;i<end;i++){
+    const img=new Image()
+    img.decoding='async'
+    img.src=urls[i]
+   }
+   if(i<urls.length)window.setTimeout(pump,120)
+  }
+  const t=window.setTimeout(pump,200)
+  return()=>{cancelled=true;clearTimeout(t)}
+ },[readyForNext,data.items])
  function playVideo(v:HTMLVideoElement,wantMuted:boolean){
   v.muted=wantMuted
   v.play().then(()=>{
@@ -209,6 +238,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    const nextSrc=urlFor(nextShow,nextActive+1)
    handledSrcRef.current=nextSrc
    if(v.getAttribute('src')!==nextSrc){
+    setBuffering(true)
+    setReadyForNext(false)
     v.poster=urlFor(nextShow,0)
     v.src=nextSrc
    }
@@ -259,12 +290,18 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   window.addEventListener('keydown',key)
   return()=>window.removeEventListener('keydown',key)
  })
- function mark(){
+ async function mark(){
   const included=likes.includes(s.id)
+  const delta:1|-1=included?-1:1
   const next=included?likes.filter(id=>id!==s.id):[...likes,s.id]
   like(next)
   remember('likes',next)
+  setLikeCounts(prev=>({...prev,[s.id]:Math.max(0,(prev[s.id]??0)+delta)}))
   tell(included?'Beğeni kaldırıldı':'Beğendin')
+  try{
+   const r=await fetch('/api/likes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:s.id,delta})})
+   if(r.ok){const j=await r.json() as {id:string;count:number};setLikeCounts(prev=>({...prev,[j.id]:j.count}))}
+  }catch{}
  }
  async function share(){
   const url=location.origin+'/?dizi='+s.id
@@ -325,7 +362,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  }
  function nav(title:string){
   if(title==='Keşfet'){setFromGallery(false);setMode('feed');go(idx)}
-  else if(title==='Sergi'){open('');setMode('gallery')}
+  else if(title==='Sergi'){open('');void loadLikes();setMode('gallery')}
   else{filter('');search('');open(title);if(title==='Panel')void load();if(title==='Diziler')void loadViews()}
  }
  function watchFromGallery(show:Show,epIndex=0){
@@ -339,7 +376,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const visible=feed.filter(a=>(!dept||a.dept===dept)&&[a.title,a.genre,a.crew,a.term].join(' ').toLocaleLowerCase('tr').includes(query.trim().toLocaleLowerCase('tr')))
  const showText=chrome||paused||dragY!==0
  const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
- return mode==='gallery'?<Gallery shows={galleryShows} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
+ return mode==='gallery'?<Gallery shows={galleryShows} likeCounts={likeCounts} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
  <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
@@ -359,11 +396,16 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  onPointerCancel={()=>{dragging.current=false;swiping.current=false;setDragY(0)}}
  onClickCapture={ev=>{if(performance.now()<skip.current)ev.stopPropagation()}}
  onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+380}}>
- <video className="film" ref={player} playsInline muted={muted} autoPlay loop poster={poster} src={src}
+ <video className="film" ref={player} playsInline muted={muted} autoPlay loop preload="auto" poster={poster} src={src}
  onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration)}}
+ onCanPlay={()=>{setBuffering(false);setReadyForNext(true)}}
+ onPlaying={()=>{setBuffering(false);setReadyForNext(true)}}
+ onWaiting={()=>setBuffering(true)}
  onTimeUpdate={ev=>{seek(ev.currentTarget.currentTime)}}
- onPlay={()=>{pause(false);void recordView(s.id)}} onPause={()=>pause(true)} onError={()=>tell('Video açılamadı. Diğer eserleri deneyin.')}/>
+ onPlay={()=>{pause(false);void recordView(s.id)}} onPause={()=>{pause(true);setBuffering(false)}} onError={()=>{setBuffering(false);tell('Video açılamadı. Diğer eserleri deneyin.')}}/>
+ {readyForNext&&nextSrc&&nextSrc!==src&&!sheet&&<video key={nextSrc} src={nextSrc} muted playsInline preload={(typeof navigator!=='undefined'&&(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)?'metadata':'auto'} style={{display:'none'}} aria-hidden="true"/>}
  <button className="surface" aria-label={muted?'Sesi aç':'Sesi kapat'} onClick={press}/>
+ {buffering&&!paused&&!sheet&&<div className="bufferRing" aria-label="Video yükleniyor" role="status"/>}
  {paused&&<button className="bigplay" onClick={toggle} aria-label="Oynat"><Play fill="currentColor"/></button>}
  <div className="overlay">
  <header><Brand/>
@@ -405,10 +447,13 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    <div className="creditBlock"><span className="creditLabel">Bölüm</span><p className="creditStrong">{s.dept}</p></div>
    <div className="creditBlock"><span className="creditLabel">Hazırlanma Yılı</span><p className="creditStrong">{s.term||'2026'}</p></div>
   </div>
-  <div className="creditBlock"><span className="creditLabel">İzlenme</span><p className="creditStrong">{formatViews(views[s.id]??0)}</p></div>
+  <div className="creditGrid">
+   <div className="creditBlock"><span className="creditLabel">İzlenme</span><p className="creditStrong">{formatViews(views[s.id]??0)}</p></div>
+   <div className="creditBlock"><span className="creditLabel">Beğeni</span><p className="creditStrong">{formatViews(likeCounts[s.id]??0)}</p></div>
+  </div>
  </div>}
  {sheet==='Bölümler'&&<><div className="meta">{s.title}</div>{s.episodes.map((name,k)=><button key={k} className={'ep '+(k===ep?'on':'')} onClick={()=>go(idx,k)}><span>{String(k+1).padStart(2,'0')}</span>{name}<Play size={17}/></button>)}</>}
- {sheet==='Diziler'&&<div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={urlFor(a,0)} alt={a.title}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>}
+ {sheet==='Diziler'&&<div className="catalogGrid">{feed.map((a,i)=><button key={a.id} className="catalogTile" aria-label={a.title} onClick={()=>go(i)}><img src={thumbFor(a)} alt={a.title} loading="eager" decoding="async" fetchPriority={i<12?'high':'auto'}/><span className="catalogShade"/><span className="catalogViews"><Play size={11} fill="currentColor"/>{formatViews(views[a.id]??0)}</span></button>)}</div>}
  </div></div>}
  {tip&&<div className="toast" role="status">{tip}</div>}
  </div>

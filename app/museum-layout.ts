@@ -125,7 +125,7 @@ function wingAt(col: number, row: number): WingId {
   return "halkla"
 }
 
-export function buildMuseumMap(shows: Show[]): MuseumMap {
+export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number> = {}): MuseumMap {
   const grid: TileKind[][] = Array.from({ length: ROWS }, () =>
     Array.from({ length: COLS }, () => "floor"),
   )
@@ -272,20 +272,31 @@ export function buildMuseumMap(shows: Show[]): MuseumMap {
     return "medya"
   }
 
-  const remaining: Show[] = []
-  for (const show of shows) {
-    const preferred = byWing[deptToWing(show.dept)]
-    const free = preferred.find((slot) => !slot.show)
-    if (free) free.show = show
-    else remaining.push(show)
+  // 1) Fixed placement for main series (Diziler) on their department walls
+  const series = shows.filter((s) => s.genre !== "Bireysel")
+  const bireysel = shows
+    .filter((s) => s.genre === "Bireysel")
+    .sort((a, b) => (likeCounts[b.id] ?? 0) - (likeCounts[a.id] ?? 0))
+
+  const placeList = (list: Show[]) => {
+    const overflow: Show[] = []
+    for (const show of list) {
+      const preferred = byWing[deptToWing(show.dept)]
+      const free = preferred.find((slot) => !slot.show)
+      if (free) free.show = show
+      else overflow.push(show)
+    }
+    const allFree = slots
+      .filter((s) => !s.show)
+      .sort((a, b) => distToCenter(a.col, a.row) - distToCenter(b.col, b.row))
+    for (let i = 0; i < overflow.length && i < allFree.length; i++) {
+      allFree[i].show = overflow[i]
+    }
   }
 
-  const allFree = slots
-    .filter((s) => !s.show)
-    .sort((a, b) => distToCenter(a.col, a.row) - distToCenter(b.col, b.row))
-  for (let i = 0; i < remaining.length && i < allFree.length; i++) {
-    allFree[i].show = remaining[i]
-  }
+  placeList(series)
+  // 2) Dynamically fill remaining open gallery walls with the most-liked Bireysel works
+  placeList(bireysel)
 
   return { grid, wingGrid, slots, decor }
 }
