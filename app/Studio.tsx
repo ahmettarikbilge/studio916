@@ -1,6 +1,6 @@
 "use client"
 import {useState,useRef,useEffect,type PointerEvent} from 'react'
-import {Heart,MessageCircle,Play,ListVideo,Clapperboard,UserRound,Users,LayoutGrid,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
+import {Heart,Lock,MessageCircle,Play,ListVideo,Clapperboard,UserRound,Users,LayoutGrid,Landmark,X,ChevronUp,ChevronDown,ChevronsUp,Info,Send,Volume2,VolumeX,Pause,SkipForward,Undo2} from 'lucide-react'
 import {Panel} from './Panel'
 import {Gallery} from './Gallery'
 import {CommentsDrawer} from './CommentsDrawer'
@@ -56,8 +56,8 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const [mode,setMode]=useState<'feed'|'catalog'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
  const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[commentCounts,setCommentCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[heartBurst,setHeartBurst]=useState(0),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
- const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false),[speed2x,setSpeed2x]=useState(false)
- const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),heartTimer=useRef(0),leaveTimer=useRef(0),holdTimer=useRef(0),is2xRef=useRef(false),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
+ const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false),[speed2x,setSpeed2x]=useState(false),[locked2x,setLocked2x]=useState(false)
+ const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),heartTimer=useRef(0),leaveTimer=useRef(0),holdTimer=useRef(0),is2xRef=useRef(false),locked2xRef=useRef(false),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
  const galleryShows=data.items.length?data.items:examples
  const activeSeries=seriesFeed.length?seriesFeed:galleryShows.filter(a=>!isBireysel(a))
  const activePeople=peopleFeed.length?peopleFeed:galleryShows.filter(isBireysel)
@@ -126,8 +126,10 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  },[])
  useEffect(()=>{
   const last=read(s.id,{});setResume(last.ep>=0&&last.ep<s.episodes.length?last.ep:0)
-  clearTimeout(holdTimer.current);is2xRef.current=false;setSpeed2x(false)
-  if(player.current)player.current.playbackRate=1
+  clearTimeout(holdTimer.current);is2xRef.current=false
+  const keep2x=locked2xRef.current
+  setSpeed2x(keep2x)
+  if(player.current)player.current.playbackRate=keep2x?2:1
   seek(0);length(0);pause(false);show(true);setReadyForNext(false);setBuffering(true)
  },[s.id,ep])
  useEffect(()=>{
@@ -157,6 +159,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  },[readyForNext,data.items])
  function playVideo(v:HTMLVideoElement,wantMuted:boolean){
   v.muted=wantMuted
+  v.playbackRate=locked2xRef.current||is2xRef.current?2:1
   v.play().then(()=>{
    if(v===player.current&&!wantMuted)mute(false)
   }).catch((err:unknown)=>{
@@ -338,18 +341,28 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   try{if(navigator.share)await navigator.share({title:s.title,url})
   else{await navigator.clipboard.writeText(url);tell('Bağlantı kopyalandı')}}catch(err){if((err as Error).name!=='AbortError')open('Paylaş')}
  }
+ function unlock2x(){
+  clearTimeout(holdTimer.current)
+  is2xRef.current=false
+  locked2xRef.current=false
+  setLocked2x(false)
+  setSpeed2x(false)
+  if(player.current)player.current.playbackRate=1
+ }
  function stop2x(){
   clearTimeout(holdTimer.current)
   if(is2xRef.current){
    is2xRef.current=false
-   setSpeed2x(false)
-   if(player.current)player.current.playbackRate=1
+   if(!locked2xRef.current){
+    setSpeed2x(false)
+    if(player.current)player.current.playbackRate=1
+   }
    return true
   }
   return false
  }
  function swipeStart(ev:PointerEvent<HTMLElement>){
-  if(!ev.isPrimary||(ev.target as Element).closest('input,.scrubWrap,.rail'))return
+  if(!ev.isPrimary||(ev.target as Element).closest('input,.scrubWrap,.rail,.speedBadge'))return
   drag.current=[ev.clientX,ev.clientY,performance.now(),0]
   dragVel.current=0
   dragging.current=true
@@ -369,7 +382,23 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   if(!dragging.current||!ev.isPrimary)return
   const now=performance.now()
   const x=ev.clientX-drag.current[0],y=ev.clientY-drag.current[1]
-  if(Math.hypot(x,y)>10)stop2x()
+  if(is2xRef.current){
+   if(y>38&&y>Math.abs(x)*1.1){
+    const nextLock=!locked2xRef.current
+    locked2xRef.current=nextLock
+    setLocked2x(nextLock)
+    setSpeed2x(nextLock)
+    if(player.current)player.current.playbackRate=nextLock?2:1
+    is2xRef.current=false
+    dragging.current=false
+    swiping.current=false
+    skip.current=performance.now()+350
+    clearTimeout(tap.current);tap.current=0
+    setDragY(0)
+   }
+   return
+  }
+  if(Math.hypot(x,y)>10)clearTimeout(holdTimer.current)
   if(!swiping.current){
    if(Math.abs(y)>8&&Math.abs(y)>Math.abs(x)){
     swiping.current=true
@@ -385,7 +414,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
   setDragY(y)
  }
  function swipe(ev:PointerEvent<HTMLElement>){
-  if(!ev.isPrimary||(ev.target as Element).closest('input,.scrubWrap,.rail'))return
+  if(!ev.isPrimary||(ev.target as Element).closest('input,.scrubWrap,.rail,.speedBadge'))return
   const was2x=stop2x()
   const wasDragging=dragging.current,wasSwiping=swiping.current
   dragging.current=false
@@ -492,7 +521,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  onClickCapture={ev=>{if(performance.now()<skip.current)ev.stopPropagation()}}
  onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+380}}>
  <video className="film" ref={player} playsInline muted={muted} autoPlay loop preload="auto" poster={poster} src={src}
- onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration)}}
+ onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration);v.playbackRate=locked2xRef.current||is2xRef.current?2:1}}
  onCanPlay={()=>{setBuffering(false);setReadyForNext(true)}}
  onPlaying={()=>{setBuffering(false);setReadyForNext(true)}}
  onWaiting={()=>setBuffering(true)}
@@ -514,7 +543,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  </div>
  {audioHud&&<div className="audioHud" aria-hidden="true">{audioHud==='off'?<VolumeX size={28}/>:<Volume2 size={28}/>}</div>}
  {heartBurst>0&&<div key={heartBurst} className="heartBurst" aria-hidden="true"><Heart size={78} fill="currentColor"/></div>}
- {speed2x&&<div className="speedBadge" aria-live="polite">2×</div>}
+ {speed2x&&<button type="button" className={'speedBadge'+(locked2x?' locked':'')} aria-live="polite" onClick={ev=>{ev.stopPropagation();if(locked2x)unlock2x()}}>{locked2x&&<Lock size={11}/>}2×</button>}
  <div className={'creators '+(!showText?'fadeOut':'')}>{formatCreators(s)}</div></div></section>
  {!playing&&<nav>{navigation.map(([t,I])=><button key={t} className={(sheet||(mode==='catalog'?'Katalog':feedTab==='people'?'Kişiler':'Diziler'))===t?'on':''} onClick={()=>nav(t)}><I size={20}/>{t}</button>)}</nav>}
  {mode==='catalog'&&<section className="catalogPage" aria-label="Katalog">
