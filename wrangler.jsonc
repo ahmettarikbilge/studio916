@@ -10,6 +10,14 @@
   "workers_dev": true,
   "routes": [
     {
+      "pattern": "s916.com.tr",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.s916.com.tr",
+      "custom_domain": true
+    },
+    {
       "pattern": "ahmettarikbilge.com",
       "custom_domain": true
     },
