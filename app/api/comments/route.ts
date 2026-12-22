@@ -84,7 +84,7 @@ export async function POST(req: Request) {
     const comment: ProjectComment = {
       id: crypto.randomUUID(),
       projectId: parsed.data.projectId,
-      author: parsed.data.author || "Ziyaretçi",
+      author: parsed.data.author || "Anonim",
       message: parsed.data.message,
       created: Date.now(),
       likes: 0,

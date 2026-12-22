@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useState, type FormEvent } from "react"
-import { CornerDownRight, Heart, Send, Trash2, X } from "lucide-react"
+import { CornerDownRight, Heart, Send, Trash2, UserRound, X } from "lucide-react"
 
 export type ProjectComment = {
   id: string
@@ -36,10 +36,18 @@ function formatTime(ts: number) {
   return new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" }).format(new Date(ts))
 }
 
+function initials(name: string) {
+  const clean = name.trim()
+  if (!clean || clean === "Anonim" || clean === "Ziyaretçi") return ""
+  const parts = clean.split(/\s+/)
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toLocaleUpperCase("tr-TR")
+}
+
 export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onCountChange }: Props) {
   const [comments, setComments] = useState<ProjectComment[]>([])
   const [loading, setLoading] = useState(true)
   const [author, setAuthor] = useState("")
+  const [showNameInput, setShowNameInput] = useState(false)
   const [message, setMessage] = useState("")
   const [replyTo, setReplyTo] = useState<ProjectComment | null>(null)
   const [busy, setBusy] = useState(false)
@@ -79,11 +87,9 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
     setErr("")
     try {
       const cleanAuthor = author.trim()
-      if (cleanAuthor) {
-        try {
-          localStorage.setItem("916-comment-author", JSON.stringify(cleanAuthor))
-        } catch {}
-      }
+      try {
+        localStorage.setItem("916-comment-author", JSON.stringify(cleanAuthor))
+      } catch {}
       const r = await fetch("/api/comments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -104,6 +110,7 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
       onCountChange?.(projectId, next.length)
       setMessage("")
       setReplyTo(null)
+      setShowNameInput(false)
     } catch {
       setErr("Bağlantı hatası, tekrar deneyin.")
     } finally {
@@ -167,9 +174,12 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
         aria-label={`${title} yorumları`}
         onClick={(ev) => ev.stopPropagation()}
       >
+        <div className="drawerHandle" aria-hidden="true" />
         <div className="drawerTop">
           <div>
-            <h2>Yorumlar ({comments.length})</h2>
+            <h2>
+              Yorumlar {comments.length > 0 && <span className="commentsBadge">{comments.length}</span>}
+            </h2>
             <small>{title}</small>
           </div>
           <button autoFocus aria-label="Kapat" onClick={onClose}>
@@ -181,14 +191,18 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
           {loading ? (
             <p className="commentsEmpty">Yükleniyor...</p>
           ) : roots.length === 0 ? (
-            <p className="commentsEmpty">Henüz yorum yok. İlk yorumu sen bırak!</p>
+            <p className="commentsEmpty">Henüz yorum yok. İlk yorumu sen yaz!</p>
           ) : (
             roots.map((c) => {
               const isL = liked.includes(c.id)
               const reps = repliesByParent.get(c.id) ?? []
+              const ini = initials(c.author)
               return (
                 <div key={c.id} className="commentItem">
                   <div className="commentRow">
+                    <div className="commentAvatar" aria-hidden="true">
+                      {ini || <UserRound size={14} />}
+                    </div>
                     <div className="commentBody">
                       <div className="commentMeta">
                         <b>{c.author}</b>
@@ -226,8 +240,12 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
                     <div className="commentReplies">
                       {reps.map((r) => {
                         const rL = liked.includes(r.id)
+                        const rIni = initials(r.author)
                         return (
                           <div key={r.id} className="commentRow commentReply">
+                            <div className="commentAvatar small" aria-hidden="true">
+                              {rIni || <UserRound size={12} />}
+                            </div>
                             <div className="commentBody">
                               <div className="commentMeta">
                                 <b>{r.author}</b>
@@ -279,33 +297,51 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
             </div>
           )}
           {err && <div className="commentErr">{err}</div>}
-          <div className="commentInputs">
+          <div className="commentIdentityBar">
+            <button
+              type="button"
+              className="commentIdentityBtn"
+              onClick={() => setShowNameInput((v) => !v)}
+            >
+              <UserRound size={13} />
+              <span>
+                {author.trim() ? (
+                  <>
+                    <b>{author.trim()}</b> · Değiştir
+                  </>
+                ) : (
+                  "Anonim · İsim ekle (isteğe bağlı)"
+                )}
+              </span>
+            </button>
+          </div>
+          {showNameInput && (
             <input
               type="text"
               value={author}
               onChange={(ev) => setAuthor(ev.target.value)}
-              placeholder="İsim (isteğe bağlı)"
+              placeholder="İsim (boş bırakırsan Anonim görünür)"
               maxLength={48}
               className="commentNameInput"
             />
-            <div className="commentMsgRow">
-              <input
-                type="text"
-                value={message}
-                onChange={(ev) => setMessage(ev.target.value)}
-                placeholder={replyTo ? "Yanıtını yaz..." : "Eser hakkında bir yorum yaz..."}
-                maxLength={320}
-                className="commentMsgInput"
-              />
-              <button
-                type="submit"
-                className="primary commentSend"
-                disabled={busy || !message.trim()}
-                aria-label="Yorum gönder"
-              >
-                <Send size={16} />
-              </button>
-            </div>
+          )}
+          <div className="commentMsgRow">
+            <input
+              type="text"
+              value={message}
+              onChange={(ev) => setMessage(ev.target.value)}
+              placeholder={replyTo ? "Yanıtını yaz..." : "Yorum yaz..."}
+              maxLength={320}
+              className="commentMsgInput"
+            />
+            <button
+              type="submit"
+              className="primary commentSend"
+              disabled={busy || !message.trim()}
+              aria-label="Yorum gönder"
+            >
+              <Send size={16} />
+            </button>
           </div>
         </form>
       </div>

@@ -2481,18 +2481,52 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
   const [reelLikedIds, setReelLikedIds] = useState<string[]>([])
   const [reelDragX, setReelDragX] = useState(0)
   const [reelDragY, setReelDragY] = useState(0)
+  const [reelLeaving, setReelLeaving] = useState<{
+    key: string
+    poster: string
+    title: string
+    creators: string
+    dir: number
+    startY: number
+  } | null>(null)
+  const [reelEnterFrom, setReelEnterFrom] = useState<number | null>(null)
+  const [reelDir, setReelDir] = useState(1)
   const reelSwipeRef = useRef({ active: false, x0: 0, y0: 0, t0: 0, axis: "" as "" | "x" | "y" })
   const reelWheelRef = useRef(0)
+  const reelLeaveTimerRef = useRef(0)
   const reelAudioTimerRef = useRef(0)
   const reelHeartTimerRef = useRef(0)
   const exhibitedSlots = useMemo(() => map.slots.filter((sl) => Boolean(sl.show)), [map.slots])
 
-  function stepReel(delta: number) {
+  function stepReel(delta: number, startOffset = 0) {
     if (!selected || !exhibitedSlots.length) return
     const curIdx = exhibitedSlots.findIndex((sl) => sl.index === selected.index)
     const nextIdx = curIdx >= 0 ? (curIdx + delta + exhibitedSlots.length) % exhibitedSlots.length : 0
     const nextSlot = exhibitedSlots[nextIdx]
     if (!nextSlot || !nextSlot.show) return
+    if (selected.show && nextSlot.index !== selected.index) {
+      const curShow = selected.show
+      const curCreators =
+        curShow.members && curShow.members.length
+          ? curShow.members.map((m) => (m.last && m.last !== "-" ? `${m.first} ${m.last}` : m.first)).join(" & ")
+          : curShow.crew.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join(" & ")
+      clearTimeout(reelLeaveTimerRef.current)
+      setReelLeaving({
+        key: `${curShow.id}-${Date.now()}`,
+        poster: urlFor(curShow, 0),
+        title: curShow.title,
+        creators:
+          curCreators.toLocaleLowerCase("tr-TR") !== curShow.title.toLocaleLowerCase("tr-TR") ? curCreators : "",
+        dir: delta,
+        startY: startOffset,
+      })
+      setReelDir(delta)
+      setReelEnterFrom(startOffset)
+      reelLeaveTimerRef.current = window.setTimeout(() => {
+        setReelLeaving(null)
+        setReelEnterFrom(null)
+      }, 360)
+    }
     setReelCommentsOpen(false)
     setReelInfoOpen(false)
     setReelDragX(0)
@@ -2547,6 +2581,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
     return () => {
       clearTimeout(reelAudioTimerRef.current)
       clearTimeout(reelHeartTimerRef.current)
+      clearTimeout(reelLeaveTimerRef.current)
     }
   }, [])
 
@@ -4175,7 +4210,19 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
         </div>
       )}
 
-      {selected && (
+      {selected && (() => {
+        const curSlotIdx = exhibitedSlots.findIndex((sl) => sl.index === selected.index)
+        const peekSlot =
+          reelDragY !== 0 && exhibitedSlots.length > 1 && curSlotIdx >= 0
+            ? exhibitedSlots[(curSlotIdx + (reelDragY < 0 ? 1 : -1) + exhibitedSlots.length) % exhibitedSlots.length]
+            : null
+        const peekShow = peekSlot?.show ?? null
+        const peekCreators = peekShow
+          ? peekShow.members && peekShow.members.length
+            ? peekShow.members.map((m) => (m.last && m.last !== "-" ? `${m.first} ${m.last}` : m.first)).join(" & ")
+            : peekShow.crew.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).join(" & ")
+          : ""
+        return (
         <div
           className="shade galleryShade reelFullShade"
           onClick={() => {
@@ -4183,6 +4230,8 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             setReelInfoOpen(false)
             setReelDragX(0)
             setReelDragY(0)
+            setReelLeaving(null)
+            setReelEnterFrom(null)
             setSelected(null)
           }}
         >
@@ -4191,18 +4240,14 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
-            style={
-              reelDragX !== 0 || reelDragY !== 0
-                ? { transform: `translate3d(${reelDragX}px, ${reelDragY}px, 0)`, transition: "none" }
-                : undefined
-            }
+            style={reelDragX !== 0 ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" } : undefined}
             onClick={(ev) => ev.stopPropagation()}
             onWheel={(ev) => {
               if (!selected.show || Math.abs(ev.deltaY) < 6) return
               const now = performance.now()
               if (now < reelWheelRef.current) return
               reelWheelRef.current = now + 380
-              stepReel(Math.sign(ev.deltaY))
+              stepReel(Math.sign(ev.deltaY), 0)
             }}
             onPointerDown={(ev) => {
               if (!ev.isPrimary || (ev.target as Element).closest("button")) return
@@ -4219,7 +4264,7 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               if (sw.axis === "x") {
                 setReelDragX(dx)
               } else if (sw.axis === "y" && selected.show) {
-                setReelDragY(dy * 0.55)
+                setReelDragY(dy)
               }
             }}
             onPointerUp={(ev) => {
@@ -4229,18 +4274,21 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
               const dt = Math.max(1, performance.now() - sw.t0)
+              const h = ev.currentTarget.clientHeight || window.innerHeight || 700
               if (sw.axis === "x" && Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.1) {
                 setReelCommentsOpen(false)
                 setReelInfoOpen(false)
                 setReelDragX(0)
                 setReelDragY(0)
+                setReelLeaving(null)
+                setReelEnterFrom(null)
                 setSelected(null)
               } else if (
                 sw.axis === "y" &&
                 selected.show &&
-                (Math.abs(dy) > 58 || (Math.abs(dy) > 26 && Math.abs(dy) / dt > 0.35))
+                (Math.abs(dy) > h * 0.16 || (Math.abs(dy) > 24 && Math.abs(dy) / dt > 0.32))
               ) {
-                stepReel(dy < 0 ? 1 : -1)
+                stepReel(dy < 0 ? 1 : -1, dy)
               } else {
                 setReelDragX(0)
                 setReelDragY(0)
@@ -4252,6 +4300,52 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
               setReelDragY(0)
             }}
           >
+            {peekShow && (
+              <div
+                className="screen peek"
+                style={{ transform: `translate3d(0, calc(${reelDragY < 0 ? "100%" : "-100%"} + ${reelDragY}px), 0)` }}
+                aria-hidden="true"
+              >
+                <img className="reelVideo" src={urlFor(peekShow, 0)} alt="" />
+                <div className="reelGradient" />
+                <div className="reelOverlay">
+                  <div className="reelTitle">{peekShow.title}</div>
+                  {peekCreators &&
+                    peekCreators.toLocaleLowerCase("tr-TR") !== peekShow.title.toLocaleLowerCase("tr-TR") && (
+                      <div className="reelAuthor">{peekCreators}</div>
+                    )}
+                </div>
+              </div>
+            )}
+            {reelLeaving && (
+              <div
+                key={reelLeaving.key}
+                className={"screen leaving " + (reelLeaving.dir < 0 ? "down" : "up")}
+                style={{ ["--start-y" as string]: `${reelLeaving.startY}px` }}
+                aria-hidden="true"
+              >
+                <img className="reelVideo" src={reelLeaving.poster} alt="" />
+                <div className="reelGradient" />
+                <div className="reelOverlay">
+                  <div className="reelTitle">{reelLeaving.title}</div>
+                  {reelLeaving.creators && <div className="reelAuthor">{reelLeaving.creators}</div>}
+                </div>
+              </div>
+            )}
+            <div
+              className={
+                "screen " +
+                (reelLeaving ? (reelDir < 0 ? "enterDown" : "enterUp") : "") +
+                (reelDragY !== 0 ? " dragging" : "")
+              }
+              style={
+                reelDragY !== 0
+                  ? { transform: `translate3d(0, ${reelDragY}px, 0)` }
+                  : reelEnterFrom != null
+                    ? { ["--start-y" as string]: `${reelEnterFrom}px` }
+                    : undefined
+              }
+            >
             {selected.show ? (
               (() => {
                 const show = selected.show
@@ -4414,9 +4508,11 @@ export function Gallery({ shows, likeCounts, isAdmin = false, onWatch, onExit }:
                 </div>
               </div>
             )}
+            </div>
           </div>
         </div>
-      )}
+        )
+      })()}
 
       {selected?.show && reelInfoOpen && (
         <div
