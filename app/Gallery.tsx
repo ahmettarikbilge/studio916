@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Coffee, Compass, CornerDownRight, Film, Heart, Info, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Coffee, Compass, CornerDownRight, Film, Heart, Info, Lock, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 import { CommentsDrawer } from "./CommentsDrawer"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
@@ -2562,6 +2562,9 @@ export function Gallery({
   const [reelLikedIds, setReelLikedIds] = useState<string[]>([])
   const [reelDragX, setReelDragX] = useState(0)
   const [reelDragY, setReelDragY] = useState(0)
+  const [reelDismissX, setReelDismissX] = useState<number | null>(null)
+  const [reelSpeed2x, setReelSpeed2x] = useState(false)
+  const [reelLocked2x, setReelLocked2x] = useState(false)
   const [reelElapsed, setReelElapsed] = useState(0)
   const [reelDuration, setReelDuration] = useState(0)
   const [reelLeaving, setReelLeaving] = useState<{
@@ -2577,9 +2580,58 @@ export function Gallery({
   const reelSwipeRef = useRef({ active: false, x0: 0, y0: 0, t0: 0, axis: "" as "" | "x" | "y" })
   const reelWheelRef = useRef(0)
   const reelLeaveTimerRef = useRef(0)
+  const reelDismissTimerRef = useRef(0)
+  const reelHoldTimerRef = useRef(0)
+  const reelIs2xRef = useRef(false)
+  const reelLocked2xRef = useRef(false)
+  const reelSkipTapRef = useRef(0)
   const reelAudioTimerRef = useRef(0)
   const reelHeartTimerRef = useRef(0)
   const exhibitedSlots = useMemo(() => map.slots.filter((sl) => Boolean(sl.show)), [map.slots])
+
+  function stopReel2x() {
+    clearTimeout(reelHoldTimerRef.current)
+    if (!reelIs2xRef.current) return false
+    reelIs2xRef.current = false
+    const keep = reelLocked2xRef.current
+    setReelSpeed2x(keep)
+    if (reelVideoRef.current) reelVideoRef.current.playbackRate = keep ? 2 : 1
+    return true
+  }
+
+  function unlockReel2x() {
+    reelLocked2xRef.current = false
+    reelIs2xRef.current = false
+    setReelLocked2x(false)
+    setReelSpeed2x(false)
+    if (reelVideoRef.current) reelVideoRef.current.playbackRate = 1
+  }
+
+  function closeReel(dismissOffset?: number) {
+    clearTimeout(reelHoldTimerRef.current)
+    clearTimeout(reelDismissTimerRef.current)
+    reelIs2xRef.current = false
+    setReelCommentsOpen(false)
+    setReelInfoOpen(false)
+    if (typeof dismissOffset === "number") {
+      setReelDismissX(dismissOffset)
+      reelDismissTimerRef.current = window.setTimeout(() => {
+        setReelDismissX(null)
+        setReelDragX(0)
+        setReelDragY(0)
+        setReelLeaving(null)
+        setReelEnterFrom(null)
+        setSelected(null)
+      }, 200)
+      return
+    }
+    setReelDismissX(null)
+    setReelDragX(0)
+    setReelDragY(0)
+    setReelLeaving(null)
+    setReelEnterFrom(null)
+    setSelected(null)
+  }
 
   function stepReel(delta: number, startOffset = 0) {
     if (!selected || !exhibitedSlots.length) return
@@ -2610,6 +2662,10 @@ export function Gallery({
         setReelEnterFrom(null)
       }, 360)
     }
+    clearTimeout(reelHoldTimerRef.current)
+    reelIs2xRef.current = false
+    const keep2x = reelLocked2xRef.current
+    setReelSpeed2x(keep2x)
     setReelCommentsOpen(false)
     setReelInfoOpen(false)
     setReelDragX(0)
@@ -2623,6 +2679,7 @@ export function Gallery({
       v.poster = urlFor(nextSlot.show, 0)
       if (v.getAttribute("src") !== nextSrc) v.src = nextSrc
       v.muted = reelMuted
+      v.playbackRate = keep2x ? 2 : 1
       v.play().catch(() => {})
     }
   }
@@ -4436,23 +4493,22 @@ export function Gallery({
         return (
         <div
           className="shade galleryShade reelFullShade"
-          onClick={() => {
-            setReelCommentsOpen(false)
-            setReelInfoOpen(false)
-            setReelDragX(0)
-            setReelDragY(0)
-            setReelLeaving(null)
-            setReelEnterFrom(null)
-            setSelected(null)
-          }}
+          onClick={() => closeReel()}
         >
           <div
-            className="reelModal"
+            className={"reelModal" + (reelDragX !== 0 || reelDismissX !== null ? " xDragging" : "")}
             role="dialog"
             aria-modal="true"
             aria-label={selected.show ? selected.show.title : `Proje ${selected.index + 1}`}
-            style={reelDragX !== 0 ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" } : undefined}
+            style={
+              reelDismissX !== null
+                ? { transform: `translate3d(${reelDismissX}px, 0, 0)`, transition: "transform .2s cubic-bezier(.22,1,.36,1)" }
+                : reelDragX !== 0
+                  ? { transform: `translate3d(${reelDragX}px, 0, 0)`, transition: "none" }
+                  : undefined
+            }
             onClick={(ev) => ev.stopPropagation()}
+            onContextMenu={(ev) => ev.preventDefault()}
             onWheel={(ev) => {
               if (!selected.show || Math.abs(ev.deltaY) < 6) return
               const now = performance.now()
@@ -4461,15 +4517,43 @@ export function Gallery({
               stepReel(Math.sign(ev.deltaY), 0)
             }}
             onPointerDown={(ev) => {
-              if (!ev.isPrimary || (ev.target as Element).closest("button,.scrubWrap")) return
+              if (!ev.isPrimary || (ev.target as Element).closest("button,.scrubWrap,.speedBadge")) return
               reelSwipeRef.current = { active: true, x0: ev.clientX, y0: ev.clientY, t0: performance.now(), axis: "" }
+              clearTimeout(reelHoldTimerRef.current)
+              reelIs2xRef.current = false
+              if (selected.show) {
+                reelHoldTimerRef.current = window.setTimeout(() => {
+                  const v = reelVideoRef.current
+                  if (v && !v.paused) {
+                    reelIs2xRef.current = true
+                    v.playbackRate = 2
+                    setReelSpeed2x(true)
+                  }
+                }, 260)
+              }
             }}
             onPointerMove={(ev) => {
               const sw = reelSwipeRef.current
               if (!sw.active || !ev.isPrimary) return
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
-              if (!sw.axis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+              if (reelIs2xRef.current) {
+                if (dy > 38 && dy > Math.abs(dx) * 1.1) {
+                  const nextLock = !reelLocked2xRef.current
+                  reelLocked2xRef.current = nextLock
+                  setReelLocked2x(nextLock)
+                  setReelSpeed2x(nextLock)
+                  if (reelVideoRef.current) reelVideoRef.current.playbackRate = nextLock ? 2 : 1
+                  reelIs2xRef.current = false
+                  sw.active = false
+                  reelSkipTapRef.current = performance.now() + 350
+                  setReelDragX(0)
+                  setReelDragY(0)
+                }
+                return
+              }
+              if (Math.hypot(dx, dy) > 10) clearTimeout(reelHoldTimerRef.current)
+              if (!sw.axis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
                 sw.axis = Math.abs(dx) >= Math.abs(dy) ? "x" : "y"
               }
               if (sw.axis === "x") {
@@ -4479,26 +4563,34 @@ export function Gallery({
               }
             }}
             onPointerUp={(ev) => {
+              const was2x = stopReel2x()
               const sw = reelSwipeRef.current
+              if (was2x) {
+                sw.active = false
+                reelSkipTapRef.current = performance.now() + 350
+                setReelDragX(0)
+                setReelDragY(0)
+                return
+              }
               if (!sw.active || !ev.isPrimary) return
               sw.active = false
               const dx = ev.clientX - sw.x0
               const dy = ev.clientY - sw.y0
               const dt = Math.max(1, performance.now() - sw.t0)
+              const w = ev.currentTarget.clientWidth || window.innerWidth || 400
               const h = ev.currentTarget.clientHeight || window.innerHeight || 700
-              if (sw.axis === "x" && Math.abs(dx) > 68 && Math.abs(dx) > Math.abs(dy) * 1.1) {
-                setReelCommentsOpen(false)
-                setReelInfoOpen(false)
-                setReelDragX(0)
-                setReelDragY(0)
-                setReelLeaving(null)
-                setReelEnterFrom(null)
-                setSelected(null)
+              if (
+                sw.axis === "x" &&
+                (Math.abs(dx) > w * 0.22 || (Math.abs(dx) > 28 && Math.abs(dx) / dt > 0.32))
+              ) {
+                reelSkipTapRef.current = performance.now() + 350
+                closeReel(dx > 0 ? w + 40 : -(w + 40))
               } else if (
                 sw.axis === "y" &&
                 selected.show &&
                 (Math.abs(dy) > h * 0.16 || (Math.abs(dy) > 24 && Math.abs(dy) / dt > 0.32))
               ) {
+                reelSkipTapRef.current = performance.now() + 350
                 stepReel(dy < 0 ? 1 : -1, dy)
               } else {
                 setReelDragX(0)
@@ -4506,6 +4598,7 @@ export function Gallery({
               }
             }}
             onPointerCancel={() => {
+              stopReel2x()
               reelSwipeRef.current.active = false
               setReelDragX(0)
               setReelDragY(0)
@@ -4611,12 +4704,16 @@ export function Gallery({
                       onLoadedMetadata={(ev) => {
                         setReelDuration(ev.currentTarget.duration || 0)
                         setReelElapsed(0)
+                        ev.currentTarget.playbackRate = reelLocked2xRef.current || reelIs2xRef.current ? 2 : 1
                       }}
                       onTimeUpdate={(ev) => {
                         setReelElapsed(ev.currentTarget.currentTime || 0)
                       }}
                       onPlay={() => {
                         setReelPaused(false)
+                        if (reelVideoRef.current) {
+                          reelVideoRef.current.playbackRate = reelLocked2xRef.current || reelIs2xRef.current ? 2 : 1
+                        }
                         fetch("/api/views", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
@@ -4625,6 +4722,7 @@ export function Gallery({
                       }}
                       onPause={() => setReelPaused(true)}
                       onClick={() => {
+                        if (performance.now() < reelSkipTapRef.current) return
                         const v = reelVideoRef.current
                         if (!v) return
                         if (v.paused) {
@@ -4659,6 +4757,19 @@ export function Gallery({
                       <div key={reelHeartBurst} className="heartBurst" aria-hidden="true">
                         <Heart size={78} fill="currentColor" />
                       </div>
+                    )}
+                    {reelSpeed2x && (
+                      <button
+                        type="button"
+                        className={"speedBadge" + (reelLocked2x ? " locked" : "")}
+                        aria-live="polite"
+                        onClick={(ev) => {
+                          ev.stopPropagation()
+                          if (reelLocked2x) unlockReel2x()
+                        }}
+                      >
+                        {reelLocked2x && <Lock size={11} />}2×
+                      </button>
                     )}
                     <div className="reelTopActions">
                       <button

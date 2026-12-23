@@ -8,7 +8,7 @@ export const WALL_H = 64
 export const SPAWN = { col: 18.5, row: 14.5 }
 export const MAILBOX = { col: 14, row: 17, viewCol: 14, viewRow: 18 }
 export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
-export const HERMES = { col: 35, row: 2, viewCol: 35, viewRow: 3 }
+export const HERMES = { col: 1, row: 1, viewCol: 1, viewRow: 2 }
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
