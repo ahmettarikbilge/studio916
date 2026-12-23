@@ -11,10 +11,10 @@ export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
 export const HERMES = { col: 1, row: 1, viewCol: 1, viewRow: 2 }
 export const LINKEDIN_FRAME = {
   col: 0,
-  row: 24,
+  row: 27,
   facing: "E" as const,
   viewCol: 1,
-  viewRow: 24,
+  viewRow: 27,
   url: "https://www.linkedin.com/in/ahmettarikbilge",
 }
 
