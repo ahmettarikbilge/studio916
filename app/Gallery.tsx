@@ -2507,6 +2507,94 @@ function drawLinkedinFrameOnWall(
   return { cx, cy, rx: 22, ry: 25 }
 }
 
+const DEAN_BOOK_DIALOGUE: { speaker: "player" | "dean"; text: string }[] = [
+  { speaker: "player", text: "Hocam, Don Kişot: Gerçeğin Peşinde'yi okudum!" },
+  { speaker: "dean", text: "Nasıl buldun? Don Kişot ve Sancho günümüze geldiler." },
+  { speaker: "player", text: "Kurtuba'daki o gizemli karşılaşma çok etkileyiciydi." },
+  { speaker: "dean", text: "Modern dünyanın vaatleri arasında hakikati arıyorlar." },
+  { speaker: "player", text: "Sancho'nun yarı yanmış günlük sayfaları harika detay!" },
+  { speaker: "dean", text: "Efendisinden gizli notlarda bambaşka bir gerçek var." },
+  { speaker: "player", text: "Sanat, kimlik ve delilik çizgisi çok düşündürdü." },
+  { speaker: "dean", text: "Gerçeğin peşine düşmek biraz Don Kişot cesareti ister." },
+]
+
+function drawChatBubble(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  isDean: boolean,
+  time: number,
+) {
+  ctx.save()
+  ctx.font = "600 10.5px -apple-system, BlinkMacSystemFont, sans-serif"
+  const maxW = 164
+  const words = text.split(" ")
+  const lines: string[] = []
+  let cur = ""
+  for (const w of words) {
+    const test = cur ? `${cur} ${w}` : w
+    if (ctx.measureText(test).width > maxW && cur) {
+      lines.push(cur)
+      cur = w
+    } else {
+      cur = test
+    }
+  }
+  if (cur) lines.push(cur)
+
+  let textW = 0
+  for (const ln of lines) textW = Math.max(textW, ctx.measureText(ln).width)
+  const padX = 10
+  const padY = 7
+  const lineH = 13.5
+  const bw = Math.ceil(textW + padX * 2)
+  const bh = Math.ceil(lines.length * lineH + padY * 2)
+  const floatY = Math.sin(time * 2.8) * 1.4
+  const bx = Math.round(x - bw / 2)
+  const by = Math.round(y - bh - 10 + floatY)
+
+  // Soft shadow
+  ctx.fillStyle = "rgba(10, 13, 22, 0.28)"
+  ctx.beginPath()
+  ctx.roundRect(bx + 1.5, by + 2.5, bw, bh, 10)
+  ctx.fill()
+
+  // Bubble fill & crisp border
+  ctx.fillStyle = isDean ? "rgba(255, 250, 238, 0.97)" : "rgba(240, 247, 255, 0.97)"
+  ctx.strokeStyle = isDean ? "#c7952a" : "#4b8ad6"
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.roundRect(bx, by, bw, bh, 10)
+  ctx.fill()
+  ctx.stroke()
+
+  // Little downward pointer tail
+  const tx = Math.round(x)
+  const ty = by + bh
+  ctx.fillStyle = isDean ? "rgba(255, 250, 238, 0.97)" : "rgba(240, 247, 255, 0.97)"
+  ctx.beginPath()
+  ctx.moveTo(tx - 5, ty - 1)
+  ctx.lineTo(tx, ty + 6)
+  ctx.lineTo(tx + 5, ty - 1)
+  ctx.closePath()
+  ctx.fill()
+  ctx.beginPath()
+  ctx.moveTo(tx - 5, ty)
+  ctx.lineTo(tx, ty + 6)
+  ctx.lineTo(tx + 5, ty)
+  ctx.stroke()
+
+  // Text lines
+  ctx.fillStyle = "#181b24"
+  ctx.textAlign = "center"
+  ctx.textBaseline = "top"
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], bx + bw / 2, by + padY + i * lineH)
+  }
+  ctx.restore()
+}
+
 export function Gallery({
   shows,
   likeCounts,
@@ -2577,6 +2665,11 @@ export function Gallery({
     autoSipCooldown: 0,
     toastText: "",
     toastTtl: 0,
+  })
+  const deanChatRef = useRef({
+    active: false,
+    step: 0,
+    timer: 0,
   })
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const frontAvatarRef = useRef<HTMLImageElement | null>(null)
@@ -3476,6 +3569,39 @@ export function Gallery({
       const prevPos = npcs.map((n) => ({ col: n.col, row: n.row }))
       for (let i = 0; i < npcs.length; i++) {
         const npc = npcs[i]
+        // Side-by-side book conversation when player meets Dean Prof. Dr. Ridvan Senturk (faculty-01)
+        if (npc.key === "faculty-01") {
+          const dPlayer = Math.hypot(p.col - npc.col, p.row - npc.row)
+          const chat = deanChatRef.current
+          if (dPlayer < 2.25) {
+            if (!chat.active) {
+              chat.active = true
+              chat.step = 0
+              chat.timer = 0
+            } else {
+              chat.timer += dt
+              if (chat.timer >= 3.8) {
+                chat.timer = 0
+                chat.step = (chat.step + 1) % DEAN_BOOK_DIALOGUE.length
+              }
+            }
+            // Pause politely and face the player while chatting about Don Kisot: Gercegin Pesinde
+            if (npc.path.length > 0) {
+              npc.path = []
+              activeWalkers = Math.max(0, activeWalkers - 1)
+            }
+            const pdx = p.col - npc.col
+            const pdy = p.row - npc.row
+            const sdx = pdx - pdy
+            const sdy = pdx + pdy
+            npc.facing = sdy >= 0 ? (sdx >= 0 ? "se" : "sw") : sdx >= 0 ? "ne" : "nw"
+            npc.wait = Math.max(npc.wait, 2.5)
+            continue
+          } else if (chat.active && dPlayer > 2.65) {
+            chat.active = false
+            chat.timer = 0
+          }
+        }
         if (npc.path.length > 0) {
           // If an intermediate waypoint is occupied by someone standing still, skip straight to the next waypoint!
           if (npc.path.length > 1) {
@@ -3864,6 +3990,20 @@ export function Gallery({
           walkPhase,
           t,
         )
+      }
+
+      // Draw active Don Kisot book chat bubble above Player or Ridvan Hoca (always above walls & sprites)
+      if (deanChatRef.current.active) {
+        const deanNpc = npcs.find((n) => n.key === "faculty-01")
+        if (deanNpc) {
+          const line = DEAN_BOOK_DIALOGUE[deanChatRef.current.step % DEAN_BOOK_DIALOGUE.length]
+          if (line.speaker === "player") {
+            drawChatBubble(ctx, pScreen.x, pScreen.y - 68, line.text, false, t)
+          } else {
+            const dScreen = isoToScreen(deanNpc.col, deanNpc.row)
+            drawChatBubble(ctx, dScreen.x, dScreen.y - 68, line.text, true, t)
+          }
+        }
       }
 
       hitBoxesRef.current = hitBoxes
