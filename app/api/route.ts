@@ -15,33 +15,37 @@ const schema=z.object({
  sizes:z.array(z.number().int().min(12).max(maxVideo)).min(2).max(3)
 }).refine(d=>d.sizes.length===d.episodes.length+1&&d.sizes[0]<=maxPoster)
 const numberPattern=/^[A-Z0-9]{3,24}$/
-const tcPattern=/^\d{11}$/
-const secretPattern=/^(\d{11}|[0-9A-F]{20})$/
+const namePattern=/^.{2,80}$/
 const encode=(b:ArrayBuffer)=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('')
 const normTr=(s:string)=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr-TR')
 async function digest(number:string,code:string){
  return encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(number+':'+code)))
 }
 async function studentAccess(access:string) {
- const [rawNumber,rawCode]=access.split(':')
- const number=(rawNumber||'').trim().toUpperCase(), code=(rawCode||'').trim().toUpperCase()
- if(!numberPattern.test(number)||!secretPattern.test(code))fail('Öğrenci numarası veya T.C. Kimlik No geçersiz.',403)
- const row=await db().prepare('SELECT owner,name FROM student_spaces WHERE number=? AND digest=? AND enabled=1')
-   .bind(number,await digest(number,code)).first<{owner:string;name:string}>()
- if(!row)fail('Öğrenci numarası veya T.C. Kimlik No hatalı ya da alan kapalı.',403)
+ const sep=access.indexOf(':')
+ const rawNumber=sep>=0?access.slice(0,sep):''
+ const rawName=sep>=0?access.slice(sep+1):''
+ const number=rawNumber.trim().toUpperCase()
+ const nameInput=normTr(decodeURIComponent(rawName||''))
+ if(!numberPattern.test(number)||!namePattern.test(nameInput))fail('Ad soyad veya öğrenci numarası geçersiz.',403)
+ const row=await db().prepare('SELECT owner,name,digest FROM student_spaces WHERE number=? AND enabled=1')
+   .bind(number).first<{owner:string;name:string;digest:string}>()
+ if(!row)fail('Öğrenci numarası veya ad soyad eşleşmedi ya da alan kapalı.',403)
+ const nameOk=Boolean(row.name)&&normTr(row.name)===nameInput
+ const codeOk=!nameOk&&row.digest===await digest(number,rawName.trim().toUpperCase())
+ if(!nameOk&&!codeOk)fail('Ad soyad ile öğrenci numarası eşleşmedi.',403)
  return {owner:row.owner,number,name:row.name||''}
 }
 async function manage(req:Request){
  const entry=z.union([
-   z.string().transform(s=>({number:s.trim().toUpperCase(),name:'',tc:''})),
+   z.string().transform(s=>({number:s.trim().toUpperCase(),name:''})),
    z.object({
      number:z.string().transform(s=>s.trim().toUpperCase()),
-     name:z.string().trim().max(80).optional().default(''),
-     tc:z.string().trim().optional().default('')
+     name:z.string().trim().max(80).optional().default('')
    })
- ]).refine(e=>numberPattern.test(e.number)&&(!e.tc||tcPattern.test(e.tc)))
+ ]).refine(e=>numberPattern.test(e.number))
  const input=z.object({action:z.enum(['add','reset','disable','enable']),numbers:z.array(entry).min(1).max(75)}).safeParse(await req.json())
- if(!input.success)fail('Tek seferde en fazla 75 öğrenci girin. Öğrenci no 3–24 karakter, T.C. No 11 haneli rakam olmalı.')
+ if(!input.success)fail('Tek seferde en fazla 75 öğrenci girin. Öğrenci no 3–24 karakter olmalı.')
  const {action,numbers}=input.data
  if(action!=='add'&&numbers.length!==1)fail('Bir öğrenci seçin.')
  if(action==='disable'||action==='enable'){
@@ -49,28 +53,17 @@ async function manage(req:Request){
    return json({keys:[]})
  }
  const unique=Array.from(new Map(numbers.map(e=>[e.number,e])).values())
- const keys=unique.map(({number,name,tc})=>({
-   number,
-   name,
-   hasTc:!!tc,
-   code:tc||encode(crypto.getRandomValues(new Uint8Array(10)).buffer).toUpperCase()
- }))
- const stmts=await Promise.all(keys.map(async({number,name,code,hasTc})=>{
-   const hash=await digest(number,code)
-   if(action==='add'&&hasTc){
-     return db().prepare("INSERT INTO student_spaces(number,owner,digest,name,enabled) VALUES(?,?,?,?,1) ON CONFLICT(number) DO UPDATE SET digest=excluded.digest, name=CASE WHEN excluded.name!='' THEN excluded.name ELSE student_spaces.name END, enabled=1")
+ const stmts=await Promise.all(unique.map(async({number,name})=>{
+   const hash=await digest(number,normTr(name||number))
+   if(action==='add'){
+     return db().prepare("INSERT INTO student_spaces(number,owner,digest,name,enabled) VALUES(?,?,?,?,1) ON CONFLICT(number) DO UPDATE SET name=CASE WHEN excluded.name!='' THEN excluded.name ELSE student_spaces.name END, digest=excluded.digest, enabled=1")
        .bind(number,'space-'+crypto.randomUUID(),hash,name)
    }
-   return action==='add'? db().prepare("INSERT OR IGNORE INTO student_spaces(number,owner,digest,name) VALUES(?,?,?,?)").bind(number,'space-'+crypto.randomUUID(),hash,name):
-     db().prepare("UPDATE student_spaces SET digest=? WHERE number=?").bind(hash,number)
+   return db().prepare("UPDATE student_spaces SET digest=? WHERE number=?").bind(hash,number)
  }))
  const results=await db().batch(stmts)
- const saved=keys.filter((_,i)=>results[i].meta.changes>=1)
- // Never return T.C. numbers in API responses — only return generated random codes (if any)
- return json({
-   savedCount:saved.length,
-   keys:saved.filter(k=>!k.hasTc).map(({number,name,code})=>({number,name,code}))
- })
+ const savedCount=results.filter(r=>r.meta.changes>=1).length
+ return json({savedCount,keys:[]})
 }
 function json(value:unknown,status=200){return Response.json(value,{status,headers:{'cache-control':'private,no-store'}})}
 function fail(msg:string,status=400):never{throw json({error:msg},status)}

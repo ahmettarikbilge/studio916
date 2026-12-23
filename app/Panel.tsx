@@ -56,18 +56,19 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  async function enter(ev:FormEvent<HTMLFormElement>){
   ev.preventDefault()
   const fd=new FormData(ev.currentTarget)
-  const key={number:String(fd.get('number')).trim().toUpperCase(),code:String(fd.get('personal')).replace(/[\s-]/g,'').toUpperCase()}
-  if(!/^[A-Z0-9]{3,24}$/.test(key.number)||!/^(\d{11}|[A-F0-9]{20})$/.test(key.code)){setMsg('Öğrenci numaranızı ve 11 haneli T.C. Kimlik Numaranızı kontrol edin.');return}
+  const rawName=String(fd.get('fullname')||'').trim().replace(/\s+/g,' ')
+  const key={number:String(fd.get('number')).trim().toUpperCase(),code:encodeURIComponent(rawName)}
+  if(!/^[A-Z0-9]{3,24}$/.test(key.number)||rawName.length<2){setMsg('Ad soyad ve öğrenci numaranızı kontrol edin.');return}
   setBusy(true);setMsg('')
   try{showMine(await api('?op=space',{},key));grant(key)}catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
  }
  if(!access&&!admin)return <section className="student">
  <div className="meta"><GraduationCap size={18}/> Dijital İçerik Tasarımı</div>
  <h2>Öğrenci girişi</h2>
- <p>Kendi eserlerinizi görüntülemek, değiştirmek veya kaldırmak için öğrenci numaranızı ve T.C. Kimlik Numaranızı girin.</p>
+ <p>Kendi eserlerinizi görüntülemek, değiştirmek veya kaldırmak için ad soyadınızı ve öğrenci numaranızı girin.</p>
  <form onSubmit={enter}>
- <label>Öğrenci numarası<input name="number" required placeholder="Örn. 23LHIR039" maxLength={24} autoCapitalize="characters" autoComplete="username"/></label>
- <label>T.C. Kimlik Numarası<input name="personal" required type="password" inputMode="numeric" autoComplete="current-password" placeholder="11 haneli T.C. No" maxLength={32}/></label>
+ <label>Ad Soyad<input name="fullname" required placeholder="Örn. İclal Şarko" maxLength={80} autoComplete="name"/></label>
+ <label>Öğrenci numarası<input name="number" required placeholder="Örn. 23LMIT010" maxLength={24} autoCapitalize="characters" autoComplete="username"/></label>
  {msg&&<p role="alert" className="message">{msg}</p>}
  <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Alanımı aç'}</button>
  </form>
