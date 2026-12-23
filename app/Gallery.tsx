@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Coffee, Compass, CornerDownRight, ExternalLink, Film, Heart, Info, Lock, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Coffee, Compass, CornerDownRight, ExternalLink, Film, Heart, Home, Info, Lock, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 import { CommentsDrawer } from "./CommentsDrawer"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
@@ -4546,7 +4546,8 @@ export function Gallery({
           )
         )}
         <button type="button" className="primary galleryExitBtn" onClick={onExit}>
-          <Compass size={16} /> Akış
+          <Home size={18} />
+          <span>Ana Sayfa</span>
         </button>
       </div>
 
