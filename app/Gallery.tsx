@@ -2391,75 +2391,6 @@ function drawPaintingOnWall(
   return { slot, cx, cy, rx: 19, ry: 22 }
 }
 
-type FootprintDecal = {
-  x: number
-  y: number
-  angle: number
-  alpha: number
-}
-
-function sampleFootprintTrail(
-  pts: { col: number; row: number }[],
-  steps: number,
-): FootprintDecal[] {
-  if (pts.length < 2) return []
-  const screenPts = pts.map((pt) => isoToScreen(pt.col, pt.row))
-  const cum: number[] = [0]
-  for (let i = 1; i < screenPts.length; i++) {
-    cum.push(cum[i - 1] + Math.hypot(screenPts[i].x - screenPts[i - 1].x, screenPts[i].y - screenPts[i - 1].y))
-  }
-  const total = cum[cum.length - 1]
-  if (total < 10) return []
-
-  const out: FootprintDecal[] = []
-  for (let s = 0; s < steps; s++) {
-    const frac = 0.05 + (s / Math.max(1, steps - 1)) * 0.9
-    const targetDist = frac * total
-    let seg = 1
-    while (seg < cum.length - 1 && cum[seg] < targetDist) seg++
-    const segLen = Math.max(0.001, cum[seg] - cum[seg - 1])
-    const localT = (targetDist - cum[seg - 1]) / segLen
-    const a = screenPts[seg - 1]
-    const b = screenPts[seg]
-    const cx = a.x + (b.x - a.x) * localT
-    const cy = a.y + (b.y - a.y) * localT
-    const angle = Math.atan2(b.y - a.y, b.x - a.x)
-    const side = s % 2 === 0 ? -1 : 1
-    const perpX = -Math.sin(angle) * 4.2 * side
-    const perpY = Math.cos(angle) * 3.0 * side
-    out.push({
-      x: cx + perpX,
-      y: cy + perpY,
-      angle,
-      alpha: 0.34 + frac * 0.24,
-    })
-  }
-  return out
-}
-
-function drawFootprintTrails(ctx: CanvasRenderingContext2D, prints: FootprintDecal[]) {
-  for (const fp of prints) {
-    ctx.save()
-    ctx.translate(fp.x, fp.y)
-    ctx.rotate(fp.angle)
-    // Soft cream floor halo so footprints stay crisp on every floor color
-    ctx.fillStyle = `rgba(255, 246, 230, ${(fp.alpha * 0.35).toFixed(2)})`
-    ctx.beginPath()
-    ctx.ellipse(2.1, 0, 3.3, 2.0, 0, 0, Math.PI * 2)
-    ctx.ellipse(-2.5, 0, 2.0, 1.5, 0, 0, Math.PI * 2)
-    ctx.fill()
-    // Warm museum terracotta-red shoe print (forefoot sole + heel pointing forward along +x)
-    ctx.fillStyle = `rgba(162, 46, 44, ${fp.alpha.toFixed(2)})`
-    ctx.beginPath()
-    ctx.ellipse(2.0, 0, 2.7, 1.55, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.ellipse(-2.4, 0, 1.55, 1.15, 0, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
-  }
-}
-
 export function Gallery({
   shows,
   likeCounts,
@@ -2475,11 +2406,6 @@ export function Gallery({
   const [isFullscreen, setIsFullscreen] = useState(false)
   const initialLikesRef = useRef(likeCounts)
   const map = useMemo(() => buildMuseumMap(shows, initialLikesRef.current), [shows])
-  const mailboxFootprints = useMemo(() => {
-    const p1 = findPath(map.grid, 7.5, 11.5, MAILBOX.col - 1, MAILBOX.row)
-    const p2 = findPath(map.grid, 29.5, 9.5, MAILBOX.viewCol, MAILBOX.viewRow)
-    return [...sampleFootprintTrail(p1, 20), ...sampleFootprintTrail(p2, 20)]
-  }, [map.grid])
 
   const playerRef = useRef({
     col: SPAWN.col,
@@ -3631,9 +3557,6 @@ export function Gallery({
           )
         }
       }
-
-      // Two 20-step floor footprint trails guiding visitors from Center Atrium & Tea Lounge to the Mailbox
-      drawFootprintTrails(ctx, mailboxFootprints)
 
       // Pixel destination diamond marker
       if (p.targetMarker) {
