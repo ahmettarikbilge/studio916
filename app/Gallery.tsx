@@ -2507,34 +2507,63 @@ function drawLinkedinFrameOnWall(
   return { cx, cy, rx: 22, ry: 25 }
 }
 
-const DEAN_BOOK_DIALOGUES: { speaker: "player" | "dean"; text: string }[][] = [
-  [
-    { speaker: "player", text: "Hocam, Don Kişot: Gerçeğin Peşinde'yi okudum!" },
-    { speaker: "dean", text: "Nasıl buldun? Don Kişot ve Sancho bu kez günümüze geldiler." },
-    { speaker: "player", text: "Kurtuba'daki o gizemli karşılaşma çok etkileyiciydi." },
-    { speaker: "dean", text: "Modern dünyanın vaatleri arasında hakikati arıyorlar." },
-    { speaker: "dean", text: "Ben birkaç esere daha bakayım, sonra görüşürüz!" },
+const NPC_DIALOGUES: Record<string, { speaker: "player" | "npc"; text: string }[][]> = {
+  "faculty-01": [
+    [
+      { speaker: "player", text: "Hocam, Don Kişot: Gerçeğin Peşinde'yi okudum!" },
+      { speaker: "npc", text: "Nasıl buldun? Don Kişot ve Sancho bu kez günümüze geldiler." },
+      { speaker: "player", text: "Kurtuba'daki o gizemli karşılaşma çok etkileyiciydi." },
+      { speaker: "npc", text: "Modern dünyanın vaatleri arasında hakikati arıyorlar." },
+      { speaker: "npc", text: "Ben birkaç esere daha bakayım, sonra görüşürüz!" },
+    ],
+    [
+      { speaker: "player", text: "Hocam, kitaptaki yarı yanmış günlük fikrine bayıldım." },
+      { speaker: "npc", text: "Sancho'nun efendisinden gizli notları bambaşka bir gerçek saklıyor." },
+      { speaker: "player", text: "Sanat, kimlik ve delilik çizgisi çok düşündürdü." },
+      { speaker: "npc", text: "Gerçeğin peşine düşmek biraz Don Kişot cesareti ister." },
+      { speaker: "npc", text: "Eserleri incelemeye devam edeyim, sergiyi gezerken görüşürüz!" },
+    ],
+    [
+      { speaker: "npc", text: "Hoş geldin! Öğrencilerin dikey işleri harika olmuş, değil mi?" },
+      { speaker: "player", text: "Gerçekten çok yaratıcı işler var hocam, tek tek izliyorum." },
+      { speaker: "npc", text: "Yeni medyada hikâye anlatıcılığı bambaşka bir yere gidiyor." },
+      { speaker: "npc", text: "Ben diğer salondaki eserlere de göz atayım, sonra görüşürüz!" },
+    ],
+    [
+      { speaker: "npc", text: "Sergide tekrar karşılaştık, hangi bölümü gezdin?" },
+      { speaker: "player", text: "Az önce mavi ve yeşil salonları dolaştım hocam." },
+      { speaker: "npc", text: "Her köşede farklı bir ritim ve emek var, çok sevindim." },
+      { speaker: "npc", text: "Ben eserleri incelemeye devam edeyim, görüşmek üzere!" },
+    ],
   ],
-  [
-    { speaker: "player", text: "Hocam, kitaptaki yarı yanmış günlük fikrine bayıldım." },
-    { speaker: "dean", text: "Sancho'nun efendisinden gizli notları bambaşka bir gerçek saklıyor." },
-    { speaker: "player", text: "Sanat, kimlik ve delilik çizgisi çok düşündürdü." },
-    { speaker: "dean", text: "Gerçeğin peşine düşmek biraz Don Kişot cesareti ister." },
-    { speaker: "dean", text: "Eserleri incelemeye devam edeyim, sergiyi gezerken görüşürüz!" },
+  "faculty-02": [
+    [
+      { speaker: "player", text: "Hocam, Zamanın Ustaları belgeselinizi çok beğendim!" },
+      { speaker: "npc", text: "Çok teşekkür ederim! Bitlis'in kadim zanaatlarını kaydetmek özeldi." },
+      { speaker: "player", text: "Baston ustası Cumali Birol'un sahneleri çok etkileyiciydi." },
+      { speaker: "npc", text: "Evet, o ellerde yılların hafızası yaşıyor." },
+      { speaker: "npc", text: "Ben sergiyi gezmeye devam edeyim, sonra görüşürüz!" },
+    ],
+    [
+      { speaker: "npc", text: "Festival ödüllerini duymuşsundur, çok güzel dönüşler alıyoruz." },
+      { speaker: "player", text: "Tebrikler hocam! Sofya'dan ve uluslararası jürilerden ödüller gelmiş." },
+      { speaker: "npc", text: "Ahlat taşı ve harik ustalarının emeği izleyicide karşılık buldu." },
+      { speaker: "npc", text: "Eserlere biraz daha göz atayım, görüşmek üzere!" },
+    ],
+    [
+      { speaker: "player", text: "Zamanın Ustaları'nın AKM galası nasıl geçti hocam?" },
+      { speaker: "npc", text: "Salon çok sıcaktı, Ömer Yıldırım ve Adem Yeşilay'la güzel bir ekip olduk." },
+      { speaker: "player", text: "Üçlemenin devamını da merakla bekliyoruz." },
+      { speaker: "npc", text: "Yeni hikâyeler yolda, ben şimdilik salonlara bakayım, görüşürüz!" },
+    ],
+    [
+      { speaker: "npc", text: "Merhaba! Öğrencilerin dikey filmlerini nasıl buldun?" },
+      { speaker: "player", text: "Çok samimi ve tempolu işler çıkmış hocam." },
+      { speaker: "npc", text: "Kısa biçimde duygusal iz bırakmak gerçekten ustalık istiyor." },
+      { speaker: "npc", text: "Ben diğer eserlere de uğrayayım, serginin tadını çıkar!" },
+    ],
   ],
-  [
-    { speaker: "dean", text: "Hoş geldin! Öğrencilerin dikey işleri harika olmuş, değil mi?" },
-    { speaker: "player", text: "Gerçekten çok yaratıcı işler var hocam, tek tek izliyorum." },
-    { speaker: "dean", text: "Yeni medyada hikâye anlatıcılığı bambaşka bir yere gidiyor." },
-    { speaker: "dean", text: "Ben diğer salondaki eserlere de göz atayım, sonra görüşürüz!" },
-  ],
-  [
-    { speaker: "dean", text: "Sergide tekrar karşılaştık, hangi bölümü gezdin?" },
-    { speaker: "player", text: "Az önce mavi ve yeşil salonları dolaştım hocam." },
-    { speaker: "dean", text: "Her köşede farklı bir ritim ve emek var, çok sevindim." },
-    { speaker: "dean", text: "Ben eserleri incelemeye devam edeyim, görüşmek üzere!" },
-  ],
-]
+}
 
 function drawChatBubble(
   ctx: CanvasRenderingContext2D,
@@ -2684,12 +2713,19 @@ export function Gallery({
     toastText: "",
     toastTtl: 0,
   })
-  const deanChatRef = useRef({
-    active: false,
-    convIdx: 0,
+  const npcChatRef = useRef<{
+    activeKey: string | null
+    step: number
+    timer: number
+    state: Record<string, { convIdx: number; cooldown: number }>
+  }>({
+    activeKey: null,
     step: 0,
     timer: 0,
-    cooldown: 0,
+    state: {
+      "faculty-01": { convIdx: 0, cooldown: 0 },
+      "faculty-02": { convIdx: 0, cooldown: 0 },
+    },
   })
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const frontAvatarRef = useRef<HTMLImageElement | null>(null)
@@ -2884,6 +2920,15 @@ export function Gallery({
     } catch {
       // ignore
     }
+    try {
+      const savedName = JSON.parse(localStorage.getItem("916-student-name") || "null")
+      if (typeof savedName === "string" && savedName.trim()) {
+        setNoteAuthor((prev) => prev || savedName.trim())
+        setReplyAuthor((prev) => prev || savedName.trim())
+      }
+    } catch {
+      // ignore
+    }
     return () => {
       clearTimeout(reelAudioTimerRef.current)
       clearTimeout(reelHeartTimerRef.current)
@@ -2965,6 +3010,15 @@ export function Gallery({
 
   function openMailbox() {
     setSelected(null)
+    try {
+      const savedName = JSON.parse(localStorage.getItem("916-student-name") || "null")
+      if (typeof savedName === "string" && savedName.trim()) {
+        setNoteAuthor((prev) => prev || savedName.trim())
+        setReplyAuthor((prev) => prev || savedName.trim())
+      }
+    } catch {
+      // ignore
+    }
     setMailboxOpen(true)
     setNoteStatus("")
     void loadGuestbook()
@@ -3586,18 +3640,23 @@ export function Gallery({
       for (let i = 0; i < npcs.length; i++) {
         if (npcs[i].path.length > 0) activeWalkers++
       }
+      const chat = npcChatRef.current
+      for (const st of Object.values(chat.state)) {
+        if (st.cooldown > 0) st.cooldown = Math.max(0, st.cooldown - dt)
+      }
       const prevPos = npcs.map((n) => ({ col: n.col, row: n.row }))
       for (let i = 0; i < npcs.length; i++) {
         const npc = npcs[i]
-        // Side-by-side non-looping conversation when player meets Dean Prof. Dr. Ridvan Senturk (faculty-01)
-        if (npc.key === "faculty-01") {
+        // Side-by-side non-looping small-talk when player meets Prof. Dr. Ridvan Senturk (faculty-01) or Doc. Dr. Gozde Sunal (faculty-02)
+        const dialogues = NPC_DIALOGUES[npc.key]
+        if (dialogues) {
+          const st = chat.state[npc.key] || (chat.state[npc.key] = { convIdx: 0, cooldown: 0 })
           const dPlayer = Math.hypot(p.col - npc.col, p.row - npc.row)
-          const chat = deanChatRef.current
-          if (chat.cooldown > 0) chat.cooldown = Math.max(0, chat.cooldown - dt)
-          const conv = DEAN_BOOK_DIALOGUES[chat.convIdx % DEAN_BOOK_DIALOGUES.length]
-          if (dPlayer < 2.25 && (chat.active || chat.cooldown <= 0)) {
-            if (!chat.active) {
-              chat.active = true
+          const isActive = chat.activeKey === npc.key
+          const conv = dialogues[st.convIdx % dialogues.length]
+          if (dPlayer < 2.25 && (isActive || (!chat.activeKey && st.cooldown <= 0))) {
+            if (!isActive) {
+              chat.activeKey = npc.key
               chat.step = 0
               chat.timer = 0
             } else {
@@ -3606,16 +3665,16 @@ export function Gallery({
                 chat.timer = 0
                 chat.step += 1
                 if (chat.step >= conv.length) {
-                  // Conversation finished naturally — say goodbye, switch to next topic for later, and resume strolling!
-                  chat.active = false
+                  // Conversation finished naturally; switch to next topic for later and resume strolling
+                  chat.activeKey = null
                   chat.step = 0
-                  chat.convIdx = (chat.convIdx + 1) % DEAN_BOOK_DIALOGUES.length
-                  chat.cooldown = 18
+                  st.convIdx = (st.convIdx + 1) % dialogues.length
+                  st.cooldown = 18
                   npc.wait = 0.5
                 }
               }
             }
-            if (chat.active) {
+            if (chat.activeKey === npc.key) {
               if (npc.path.length > 0) {
                 npc.path = []
                 activeWalkers = Math.max(0, activeWalkers - 1)
@@ -3628,12 +3687,12 @@ export function Gallery({
               npc.wait = Math.max(npc.wait, 2.0)
               continue
             }
-          } else if (chat.active && dPlayer > 2.65) {
-            chat.active = false
+          } else if (isActive && dPlayer > 2.65) {
+            chat.activeKey = null
             chat.timer = 0
             chat.step = 0
-            chat.convIdx = (chat.convIdx + 1) % DEAN_BOOK_DIALOGUES.length
-            chat.cooldown = 8
+            st.convIdx = (st.convIdx + 1) % dialogues.length
+            st.cooldown = 8
           }
         }
         if (npc.path.length > 0) {
@@ -4026,17 +4085,20 @@ export function Gallery({
         )
       }
 
-      // Draw active Don Kisot / exhibition chat bubble above Player or Ridvan Hoca (always above walls & sprites)
-      if (deanChatRef.current.active) {
-        const deanNpc = npcs.find((n) => n.key === "faculty-01")
-        const conv = DEAN_BOOK_DIALOGUES[deanChatRef.current.convIdx % DEAN_BOOK_DIALOGUES.length]
-        const line = conv[deanChatRef.current.step]
-        if (deanNpc && line) {
+      // Draw active NPC small-talk bubble above Player or Faculty NPC (always above walls & sprites)
+      if (npcChatRef.current.activeKey) {
+        const activeKey = npcChatRef.current.activeKey
+        const dialogues = NPC_DIALOGUES[activeKey]
+        const st = npcChatRef.current.state[activeKey]
+        const targetNpc = npcs.find((n) => n.key === activeKey)
+        const conv = dialogues && st ? dialogues[st.convIdx % dialogues.length] : null
+        const line = conv ? conv[npcChatRef.current.step] : null
+        if (targetNpc && line) {
           if (line.speaker === "player") {
             drawChatBubble(ctx, pScreen.x, pScreen.y - 68, line.text, false, t)
           } else {
-            const dScreen = isoToScreen(deanNpc.col, deanNpc.row)
-            drawChatBubble(ctx, dScreen.x, dScreen.y - 68, line.text, true, t)
+            const nScreen = isoToScreen(targetNpc.col, targetNpc.row)
+            drawChatBubble(ctx, nScreen.x, nScreen.y - 68, line.text, true, t)
           }
         }
       }

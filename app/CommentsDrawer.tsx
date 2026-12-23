@@ -55,7 +55,9 @@ export function CommentsDrawer({ projectId, title, isAdmin = false, onClose, onC
   const [liked, setLiked] = useState<string[]>([])
 
   useEffect(() => {
-    setAuthor(readStorage<string>("916-comment-author", ""))
+    const studentName = readStorage<string>("916-student-name", "")
+    const savedAuthor = readStorage<string>("916-comment-author", "")
+    setAuthor((studentName || savedAuthor || "").trim())
     setLiked(readStorage<string[]>("916-comment-likes", []))
   }, [])
 

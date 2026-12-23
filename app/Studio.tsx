@@ -568,10 +568,20 @@ export default function Studio({initialItems=[],login,logout}:{initialItems?:Sho
   </div>
  </div>}
  {sheet==='Yorumlar'&&<CommentsDrawer projectId={s.id} title={s.title} isAdmin={data.admin} onClose={()=>open('')} onCountChange={(pid,cnt)=>setCommentCounts(prev=>({...prev,[pid]:cnt}))}/>}
- {sheet&&sheet!=='Yorumlar'&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
+ {sheet==='Panel'&&<div className="panelOverlay" role="dialog" aria-modal="true" aria-label="Panel"
+  onPointerDown={ev=>{if(!ev.isPrimary||(ev.target as Element).closest('input,textarea,select,button,a,label'))return;drag.current=[ev.clientX,ev.clientY,performance.now(),0]}}
+  onPointerUp={ev=>{if(!ev.isPrimary||!drag.current[0])return;const dx=ev.clientX-drag.current[0],dy=ev.clientY-drag.current[1];drag.current=[0,0,0,0];if(Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*1.3)open('')}}>
+  <div className="panelModal">
+   <div className="panelModalTop"><strong>Panel</strong><button type="button" className="guestbookCloseBtn" aria-label="Kapat" onClick={()=>open('')}><X size={20}/></button></div>
+   <div className="panelModalBody">
+    {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
+    <Panel data={data} reload={reload} login={login} logout={logout}/>
+   </div>
+  </div>
+ </div>}
+ {sheet&&sheet!=='Yorumlar'&&sheet!=='Panel'&&<div className="shade" onClick={()=>open('')}><div className="drawer" role="dialog" aria-modal="true" aria-label={sheet} onClick={ev=>ev.stopPropagation()}>
  <div className="drawerTop"><h2>{sheet}</h2><button autoFocus aria-label="Kapat" onClick={()=>open('')}><X/></button></div>
  {error&&<button className="secondary" onClick={()=>void load()}>Bağlantıyı tekrar dene</button>}
- {sheet==='Panel'&&<Panel data={data} reload={reload} login={login} logout={logout}/>}
  {sheet==='Paylaş'&&<input aria-label="Dizi bağlantısı" readOnly onFocus={ev=>ev.target.select()} value={location.origin+'/?dizi='+s.id}/>}
  {sheet==='Künye'&&<div className="creditCard">
   <div className="creditBlock"><span className="creditLabel">Film Adı</span><h2>{s.title}</h2></div>

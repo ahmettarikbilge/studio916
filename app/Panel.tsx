@@ -44,6 +44,24 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
    const u=new URL(location.href);u.searchParams.delete('auth_error')
    history.replaceState(null,'',u.pathname+u.search+u.hash)
   }
+  try{
+   const saved=JSON.parse(localStorage.getItem('916-student-access')||'null') as Access|null
+   if(saved&&saved.number&&saved.code){
+    api('?op=space',{},saved).then((res:Data)=>{
+     showMine(res)
+     grant(saved)
+     const displayName=(res.account||'').split('·')[0].trim()
+     if(displayName){
+      try{
+       localStorage.setItem('916-student-name',JSON.stringify(displayName))
+       localStorage.setItem('916-comment-author',JSON.stringify(displayName))
+      }catch{}
+     }
+    }).catch(()=>{
+     try{localStorage.removeItem('916-student-access');localStorage.removeItem('916-student-name')}catch{}
+    })
+   }
+  }catch{}
  },[])
  const data=personal||initial
  const {admin,account,mine}=data
@@ -60,20 +78,28 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
   const key={number:String(fd.get('number')).trim().toUpperCase(),code:encodeURIComponent(rawName)}
   if(!/^[A-Z0-9]{3,24}$/.test(key.number)||rawName.length<2){setMsg('Ad soyad ve öğrenci numaranızı kontrol edin.');return}
   setBusy(true);setMsg('')
-  try{showMine(await api('?op=space',{},key));grant(key)}catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
+  try{
+   const res=await api('?op=space',{},key) as Data
+   showMine(res)
+   grant(key)
+   const displayName=(res.account||'').split('·')[0].trim()||rawName
+   try{
+    localStorage.setItem('916-student-access',JSON.stringify(key))
+    localStorage.setItem('916-student-name',JSON.stringify(displayName))
+    localStorage.setItem('916-comment-author',JSON.stringify(displayName))
+   }catch{}
+  }catch(e){setMsg((e as Error).message)}finally{setBusy(false)}
  }
  if(!access&&!admin)return <section className="student">
- <div className="meta"><GraduationCap size={18}/> Dijital İçerik Tasarımı</div>
  <h2>Öğrenci girişi</h2>
- <p>Kendi eserlerinizi görüntülemek, değiştirmek veya kaldırmak için ad soyadınızı ve öğrenci numaranızı girin.</p>
  <form onSubmit={enter}>
- <label>Ad Soyad<input name="fullname" required placeholder="Örn. İclal Şarko" maxLength={80} autoComplete="name"/></label>
- <label>Öğrenci numarası<input name="number" required placeholder="Örn. 23LMIT010" maxLength={24} autoCapitalize="characters" autoComplete="username"/></label>
+ <label>Ad Soyad<input name="fullname" required maxLength={80} autoComplete="name"/></label>
+ <label>Öğrenci numarası<input name="number" required maxLength={24} autoCapitalize="characters" autoComplete="username"/></label>
  {msg&&<p role="alert" className="message">{msg}</p>}
- <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Alanımı aç'}</button>
+ <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Giriş yap'}</button>
  </form>
  {initial.account?<><p>{initial.account}</p><a href={logout} target="_top">Hesaptan çık</a>
- {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi · Google</a>}
+ {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi</a>}
  </section>
  async function run(fn:()=>Promise<void>){
   if(busy)return
@@ -152,7 +178,10 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  function review(s:Show,status:string,feedback:string){run(async()=>{await api('?op=review&id='+s.id,{status,feedback});setMsg(s.title+' · '+labels[status])})}
  return <section className="panel">
  <div className="row"><div><strong>{admin?'Akademisyen paneli':'Teslim alanım'}</strong><small>{account}</small></div>
- {admin?<a href={logout} target="_top">Çıkış</a>:<button disabled={busy||compressing} onClick={()=>{changeForm(false);grant(undefined);showMine(undefined)}}>Çıkış</button>}</div>
+ {admin?<a href={logout} target="_top">Çıkış</a>:<button disabled={busy||compressing} onClick={()=>{
+  changeForm(false);grant(undefined);showMine(undefined)
+  try{localStorage.removeItem('916-student-access');localStorage.removeItem('916-student-name')}catch{}
+ }}>Çıkış</button>}</div>
  {!form&&admin&&<Spaces data={data} reload={reload}/>}
  {!admin&&<div className="quota"><strong>{2-free} / 2 bölüm</strong><span>{data.open?'Teslimler açık':'Teslimler kapalı'}</span></div>}
  {(admin||form||(data.open&&free>0))&&<button className={form?'secondary wide':'primary wide'} disabled={busy||compressing} onClick={()=>changeForm(!form)}>{form?'Teslimlere dön':<><CloudUpload size={18}/>Yeni film teslimi</>}</button>}

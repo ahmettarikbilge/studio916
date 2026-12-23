@@ -6,7 +6,7 @@ export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
 export const SPAWN = { col: 18.5, row: 14.5 }
-export const MAILBOX = { col: 17, row: 18, viewCol: 17, viewRow: 19 }
+export const MAILBOX = { col: 21, row: 18, viewCol: 21, viewRow: 17 }
 export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
 export const HERMES = { col: 1, row: 1, viewCol: 1, viewRow: 2 }
 export const LINKEDIN_FRAME = {
@@ -202,7 +202,7 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-tr" },
     { col: 16, row: 13, kind: "flag-itu" },
-    { col: 18, row: 3, kind: "campus-model" },
+    { col: 16, row: 5, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
     { col: SAMOVAR.col, row: SAMOVAR.row, kind: "samovar" },
     { col: 31, row: 3, kind: "bistro" },
@@ -217,9 +217,9 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     { col: HERMES.col, row: HERMES.row, kind: "hermes" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
-  for (let r = 2; r <= 3; r++) {
-    for (let c = 16; c <= 18; c++) {
-      if (c === 18 && r === 3) continue
+  for (let r = 4; r <= 5; r++) {
+    for (let c = 14; c <= 16; c++) {
+      if (c === 16 && r === 5) continue
       grid[r][c] = "campus-pad"
     }
   }
