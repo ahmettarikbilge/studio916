@@ -202,7 +202,7 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   const decor: MuseumMap["decor"] = [
     { col: 15, row: 14, kind: "flag-tr" },
     { col: 16, row: 13, kind: "flag-itu" },
-    { col: 18, row: 5, kind: "campus-model" },
+    { col: 18, row: 3, kind: "campus-model" },
     { col: MAILBOX.col, row: MAILBOX.row, kind: "mailbox" },
     { col: SAMOVAR.col, row: SAMOVAR.row, kind: "samovar" },
     { col: 31, row: 3, kind: "bistro" },
@@ -217,9 +217,9 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
     { col: HERMES.col, row: HERMES.row, kind: "hermes" },
   ]
   for (const d of decor) grid[d.row][d.col] = d.kind
-  for (let r = 4; r <= 5; r++) {
+  for (let r = 2; r <= 3; r++) {
     for (let c = 16; c <= 18; c++) {
-      if (c === 18 && r === 5) continue
+      if (c === 18 && r === 3) continue
       grid[r][c] = "campus-pad"
     }
   }
