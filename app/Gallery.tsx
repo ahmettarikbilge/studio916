@@ -2891,7 +2891,10 @@ export function Gallery({
   const [nearHermes, setNearHermes] = useState(false)
   const [hermesOpen, setHermesOpen] = useState(false)
   const [nearLinkedin, setNearLinkedin] = useState(false)
-  const [linkedinOpen, setLinkedinOpen] = useState(false)
+  const openLinkedin = () => {
+    const w = window.open(LINKEDIN_FRAME.url, "_blank", "noopener,noreferrer")
+    if (!w) window.location.href = LINKEDIN_FRAME.url
+  }
   const [hasTea, setHasTea] = useState(false)
   const [mailboxOpen, setMailboxOpen] = useState(false)
   const [notes, setNotes] = useState<GuestbookNote[]>([])
@@ -3311,13 +3314,27 @@ export function Gallery({
         if (reelCommentsOpen) setReelCommentsOpen(false)
         else if (reelInfoOpen) setReelInfoOpen(false)
         else if (hermesOpen) setHermesOpen(false)
-        else if (linkedinOpen) setLinkedinOpen(false)
         else if (mailboxOpen) setMailboxOpen(false)
         else if (selected) setSelected(null)
         else onExit()
         return
       }
-      if (mailboxOpen || hermesOpen || linkedinOpen || reelCommentsOpen || reelInfoOpen) return
+      if (
+        selected &&
+        (ev.key === "AudioVolumeUp" || ev.key === "VolumeUp" || ev.code === "AudioVolumeUp" || ev.code === "VolumeUp")
+      ) {
+        const v = reelVideoRef.current
+        if (v && v.muted) {
+          v.muted = false
+          setReelMuted(false)
+          if (v.paused) v.play().catch(() => {})
+          setReelAudioHud("on")
+          clearTimeout(reelAudioTimerRef.current)
+          reelAudioTimerRef.current = window.setTimeout(() => setReelAudioHud(null), 950)
+        }
+        return
+      }
+      if (mailboxOpen || hermesOpen || reelCommentsOpen || reelInfoOpen) return
       if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         if (ev.key === "+" || ev.key === "=" || ev.code === "NumpadAdd") {
           ev.preventDefault()
@@ -3365,7 +3382,7 @@ export function Gallery({
           setHermesOpen(true)
         } else if (nearLinkedin) {
           ev.preventDefault()
-          setLinkedinOpen(true)
+          openLinkedin()
         } else if (nearSamovar) {
           ev.preventDefault()
           takeOrSipTea()
@@ -3382,7 +3399,7 @@ export function Gallery({
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [hermesOpen, linkedinOpen, mailboxOpen, nearHermes, nearLinkedin, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
+  }, [hermesOpen, mailboxOpen, nearHermes, nearLinkedin, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -3530,7 +3547,7 @@ export function Gallery({
             setHermesOpen(true)
           } else if (p.path.length === 0 && p.pendingLinkedin) {
             p.pendingLinkedin = false
-            setLinkedinOpen(true)
+            openLinkedin()
           }
         } else {
           p.col += (dx / dist) * speed * dt
@@ -4151,7 +4168,7 @@ export function Gallery({
       else if (toMailbox) openMailbox()
       else if (toSamovar) takeOrSipTea()
       else if (toHermes) setHermesOpen(true)
-      else if (toLinkedin) setLinkedinOpen(true)
+      else if (toLinkedin) openLinkedin()
       return
     }
     p.path = path
@@ -4775,39 +4792,6 @@ export function Gallery({
                 </div>
               )
             })()}
-          </div>
-        </div>
-      )}
-
-      {linkedinOpen && (
-        <div className="shade galleryShade" onClick={() => setLinkedinOpen(false)}>
-          <div
-            className="drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Ahmet Tarık Bilge LinkedIn"
-            onClick={(ev) => ev.stopPropagation()}
-            style={{ maxWidth: 400, padding: "20px 24px 26px" }}
-          >
-            <div className="drawerTop" style={{ marginBottom: 14 }}>
-              <h2>Ahmet Tarık Bilge</h2>
-              <button autoFocus type="button" aria-label="Kapat" onClick={() => setLinkedinOpen(false)}>
-                <X />
-              </button>
-            </div>
-            <p style={{ margin: "0 0 18px", lineHeight: 1.6, fontSize: 14.5, color: "#e5e0d8" }}>
-              Studio 916 projesinin yaratıcısı Ahmet Tarık Bilge&apos;nin LinkedIn profiline aşağıdan doğrudan ulaşabilirsiniz.
-            </p>
-            <a
-              className="primary wide"
-              href={LINKEDIN_FRAME.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "none" }}
-              onClick={() => setLinkedinOpen(false)}
-            >
-              <ExternalLink size={17} /> LinkedIn Profiline Git
-            </a>
           </div>
         </div>
       )}

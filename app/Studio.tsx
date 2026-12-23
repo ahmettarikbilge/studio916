@@ -308,6 +308,19 @@ export default function Studio({initialItems=[],login,logout}:{initialItems?:Sho
   function key(ev:KeyboardEvent){
    if(mode!=='feed')return
    if(sheet){if(ev.key==='Escape')open('');return}
+   if(ev.key==='AudioVolumeUp'||ev.key==='VolumeUp'||ev.code==='AudioVolumeUp'||ev.code==='VolumeUp'){
+    const v=player.current
+    if(v&&(v.muted||userMutedRef.current)){
+     userMutedRef.current=false
+     v.muted=false
+     mute(false)
+     if(v.paused)v.play().catch(()=>{})
+     setAudioHud('on')
+     clearTimeout(audioTimer.current)
+     audioTimer.current=window.setTimeout(()=>setAudioHud(null),950)
+    }
+    return
+   }
    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();move(ev.key==='ArrowDown'?1:-1)}
    if(ev.key==='Escape'&&playing)go(idx)
    if(ev.code==='Space'&&ev.target===document.body){ev.preventDefault();toggle()}
