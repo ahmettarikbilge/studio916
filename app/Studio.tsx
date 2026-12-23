@@ -7,11 +7,6 @@ import {CommentsDrawer} from './CommentsDrawer'
 import {usePwaInit} from './InstallApp'
 import {api} from './api-client'
 import {departments,urlFor,thumbFor,type Show,type Data} from './model'
-import stories from './stories.json'
-const examples:Show[]=stories.map((row,i)=>{
- const [title,genre,dept,story,lines]=row as [string,string,string,string,string[][]]
- return {id:'demo-'+i,demo:i,title,genre,dept,story,episodes:lines.map(l=>l[0]),captions:lines.map(l=>l.slice(1)),sizes:[],status:'live',crew:'STUDIO 916 · Örnek yapım',term:'Tanıtım seçkisi'}
-})
 const empty:Data={admin:false,items:[],mine:[],account:''}
 const navigation=[['Katalog',LayoutGrid],['Diziler',Clapperboard],['Sergi',Landmark],['Kişiler',Users],['Panel',UserRound]] as const
 const isBireysel=(s:Show)=>s.genre==='Bireysel'
@@ -50,22 +45,23 @@ function Brand(){
  },[])
  return <span className={'brand'+(compact?' compact':'')} aria-label="STUDIO 916"><span>S</span><span className="brandMid">TUDIO&nbsp;</span><b>916</b></span>
 }
-export default function Studio({login,logout}:{login:string;logout:string}){
+export default function Studio({initialItems=[],login,logout}:{initialItems?:Show[];login:string;logout:string}){
  usePwaInit()
- const [data,setData]=useState(empty),[seriesFeed,setSeriesFeed]=useState<Show[]>([]),[peopleFeed,setPeopleFeed]=useState<Show[]>([]),[feedTab,setFeedTab]=useState<'series'|'people'>('series'),[catalogTab,setCatalogTab]=useState<'series'|'people'>('series'),[seriesIdx,setSeriesIdx]=useState(0),[peopleIdx,setPeopleIdx]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
+ const [data,setData]=useState<Data>(()=>({...empty,items:initialItems})),[seriesFeed,setSeriesFeed]=useState<Show[]>(()=>initialItems.filter(a=>!isBireysel(a))),[peopleFeed,setPeopleFeed]=useState<Show[]>(()=>initialItems.filter(isBireysel)),[feedTab,setFeedTab]=useState<'series'|'people'>('series'),[catalogTab,setCatalogTab]=useState<'series'|'people'>('series'),[seriesIdx,setSeriesIdx]=useState(0),[peopleIdx,setPeopleIdx]=useState(0),[ep,episode]=useState(-1),[sheet,open]=useState(''),[dept,filter]=useState(''),[query,search]=useState(''),[direction,dir]=useState(1)
  const [mode,setMode]=useState<'feed'|'catalog'|'gallery'>('feed'),[fromGallery,setFromGallery]=useState(false)
  const [likes,like]=useState<string[]>([]),[likeCounts,setLikeCounts]=useState<Record<string,number>>({}),[commentCounts,setCommentCounts]=useState<Record<string,number>>({}),[views,setViews]=useState<Record<string,number>>({}),[tip,notify]=useState(''),[audioHud,setAudioHud]=useState<'on'|'off'|null>(null),[heartBurst,setHeartBurst]=useState(0),[error,setError]=useState(false)
  const [dragY,setDragY]=useState(0),[leaving,setLeaving]=useState<LeavingSlide|null>(null),[enterFrom,setEnterFrom]=useState<number|null>(null)
  const [elapsed,seek]=useState(0),[duration,length]=useState(0),[paused,pause]=useState(false),[muted,mute]=useState(false),[resume,setResume]=useState(0),[chrome,show]=useState(true),[buffering,setBuffering]=useState(false),[readyForNext,setReadyForNext]=useState(false),[speed2x,setSpeed2x]=useState(false),[locked2x,setLocked2x]=useState(false)
  const player=useRef<HTMLVideoElement>(null),drag=useRef([0,0,0,0]),dragVel=useRef(0),dragging=useRef(false),swiping=useRef(false),wheel=useRef(0),tap=useRef(0),skip=useRef(0),alarm=useRef(0),audioTimer=useRef(0),heartTimer=useRef(0),leaveTimer=useRef(0),holdTimer=useRef(0),is2xRef=useRef(false),locked2xRef=useRef(false),viewedRef=useRef(new Set<string>()),userMutedRef=useRef(false),handledSrcRef=useRef(''),warmedThumbsRef=useRef(false)
- const galleryShows=data.items.length?data.items:examples
+ const galleryShows=data.items
  const activeSeries=seriesFeed.length?seriesFeed:galleryShows.filter(a=>!isBireysel(a))
  const activePeople=peopleFeed.length?peopleFeed:galleryShows.filter(isBireysel)
  const feed=feedTab==='people'?(activePeople.length?activePeople:galleryShows):(activeSeries.length?activeSeries:galleryShows)
  const idx=feedTab==='people'?peopleIdx:seriesIdx
  const index=(n:number)=>{if(feedTab==='people')setPeopleIdx(n);else setSeriesIdx(n)}
- const s=feed[idx]||feed[0],playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
- const active=playing?ep:0, src=urlFor(s,active+1),poster=urlFor(s,0)
+ const fallbackShow:Show={id:'',title:'',genre:'',dept:'',story:'',episodes:[],sizes:[],status:'live',crew:'',term:''}
+ const s=feed[idx]||feed[0]||fallbackShow,playing=ep>=0&&ep<s.episodes.length, demo=s.demo!=null
+ const active=playing?ep:0, src=s.id?urlFor(s,active+1):'',poster=s.id?urlFor(s,0):''
  const nextFeedShow=feed.length>1?feed[(idx+1)%feed.length]:null
  const nextSrc=playing&&ep+1<s.episodes.length?urlFor(s,ep+2):nextFeedShow?urlFor(nextFeedShow,1):''
  const nextPoster=nextFeedShow?urlFor(nextFeedShow,0):''
@@ -76,7 +72,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    const v:Data=await api()
    setData(v)
    setError(false)
-   const base=v.items.length?v.items:examples
+   const base=v.items
    const baseSeries=base.filter(a=>!isBireysel(a))
    const basePeople=base.filter(isBireysel)
    let nextSeries=seriesFeed
@@ -92,7 +88,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    return {v,nextSeries,nextPeople}
   }catch{
    setError(true)
-   return {v:empty,nextSeries:examples,nextPeople:[] as Show[]}
+   return {v:empty,nextSeries:seriesFeed,nextPeople:peopleFeed}
   }
  }
  async function reload(){await load(true);setSeriesIdx(0);setPeopleIdx(0);episode(-1)}
@@ -114,7 +110,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
    const params=new URLSearchParams(location.search)
    if(params.get('panel'))open('Panel')
    if(params.get('mod')==='sergi')setMode('gallery')
-   load(true).then(({nextSeries,nextPeople})=>{
+   load(!initialItems.length).then(({nextSeries,nextPeople})=>{
     const targetId=params.get('dizi')
     if(!targetId)return
     const si=nextSeries.findIndex(item=>item.id===targetId)
@@ -500,7 +496,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  const showText=chrome||paused||dragY!==0
  const peekShow=dragY!==0&&feed.length>1?feed[(idx+(dragY<0?1:-1)+feed.length)%feed.length]:null
  return mode==='gallery'?<Gallery shows={galleryShows} likeCounts={likeCounts} commentCounts={commentCounts} isAdmin={data.admin} onLikeCountChange={(id,count)=>setLikeCounts(prev=>({...prev,[id]:count}))} onCommentCountChange={(id,count)=>setCommentCounts(prev=>({...prev,[id]:count}))} onWatch={watchFromGallery} onExit={()=>{setFromGallery(false);setMode('feed')}}/>:<main>
- <div className="ambient" style={{backgroundImage:'url('+poster+')'}}/>
+ <div className="ambient" style={poster?{backgroundImage:'url('+poster+')'}:undefined}/>
  <aside className="desktop"><Brand/><span>Dikey Dizi Sergisi</span></aside>
  <div className="shell">
  {peekShow&&<section className="screen peek" style={{transform:`translate3d(0,calc(${dragY<0?'100%':'-100%'} + ${dragY}px),0)`}} aria-hidden="true">
@@ -520,7 +516,7 @@ export default function Studio({login,logout}:{login:string;logout:string}){
  onContextMenu={ev=>ev.preventDefault()}
  onClickCapture={ev=>{if(performance.now()<skip.current)ev.stopPropagation()}}
  onWheel={ev=>{if(Math.abs(ev.deltaY)<4)return;const t=performance.now();if(t>wheel.current)move(Math.sign(ev.deltaY));wheel.current=t+380}}>
- <video className="film" ref={player} playsInline muted={muted} autoPlay loop preload="auto" poster={poster} src={src}
+ <video className="film" ref={player} playsInline muted={muted} autoPlay loop preload="auto" poster={poster||undefined} src={src||undefined}
  onLoadedMetadata={ev=>{const v=ev.currentTarget;length(v.duration);v.playbackRate=locked2xRef.current||is2xRef.current?2:1}}
  onCanPlay={()=>{setBuffering(false);setReadyForNext(true)}}
  onPlaying={()=>{setBuffering(false);setReadyForNext(true)}}

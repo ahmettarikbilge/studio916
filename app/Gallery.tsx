@@ -2500,8 +2500,8 @@ export function Gallery({
   const initialLikesRef = useRef(likeCounts)
   const map = useMemo(() => buildMuseumMap(shows, initialLikesRef.current), [shows])
   const mailboxFootprints = useMemo(() => {
-    const p1 = findPath(map.grid, 16.5, 17.5, MAILBOX.viewCol, MAILBOX.viewRow)
-    const p2 = findPath(map.grid, 29.5, 9.5, MAILBOX.col - 1, MAILBOX.row)
+    const p1 = findPath(map.grid, 7.5, 11.5, MAILBOX.col - 1, MAILBOX.row)
+    const p2 = findPath(map.grid, 29.5, 9.5, MAILBOX.viewCol, MAILBOX.viewRow)
     return [...sampleFootprintTrail(p1, 20), ...sampleFootprintTrail(p2, 20)]
   }, [map.grid])
 

@@ -5,8 +5,8 @@ export const ROWS = 28
 export const TILE_W = 54
 export const TILE_H = 38
 export const WALL_H = 64
-export const SPAWN = { col: 16.5, row: 17.2 }
-export const MAILBOX = { col: 28, row: 18, viewCol: 28, viewRow: 19 }
+export const SPAWN = { col: 18.5, row: 14.5 }
+export const MAILBOX = { col: 14, row: 17, viewCol: 14, viewRow: 18 }
 export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
 export const HERMES = { col: 6, row: 6, viewCol: 6, viewRow: 7 }
 
