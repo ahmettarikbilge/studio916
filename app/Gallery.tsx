@@ -1260,221 +1260,137 @@ function drawMailboxWithPigeon(
   const c = isoToScreen(col + 0.5, row + 0.5)
   const bx = Math.round(c.x)
   const by = Math.round(c.y)
+  const u = 2 // 2px crisp pixel-art unit matching museum decor
+
+  const px = (gx: number, gy: number, gw: number, gh: number, color: string) => {
+    ctx.fillStyle = color
+    ctx.fillRect(bx + gx * u, by + gy * u, gw * u, gh * u)
+  }
 
   // 1. Projected angled floor shadow
   ctx.save()
-  ctx.fillStyle = "rgba(10, 13, 22, 0.24)"
+  ctx.fillStyle = "rgba(10, 13, 22, 0.28)"
   ctx.beginPath()
-  ctx.ellipse(bx + 12, by + 4, 20, 7, 0.22, 0, Math.PI * 2)
+  ctx.ellipse(bx + 7, by + 3, 17, 7, 0.18, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 
-  // Subtle warm highlight halo when hovered or nearby
+  // Warm golden highlight halo when hovered or nearby
   if (highlighted) {
     ctx.save()
-    ctx.strokeStyle = "rgba(255, 214, 136, 0.85)"
+    ctx.strokeStyle = "rgba(255, 214, 136, 0.9)"
     ctx.lineWidth = 2
     ctx.beginPath()
-    ctx.ellipse(bx, by + 1, 18, 10, 0, 0, Math.PI * 2)
+    ctx.ellipse(bx, by + 1, 18, 9, 0, 0, Math.PI * 2)
     ctx.stroke()
     ctx.restore()
   }
 
-  // 2. Vintage red cast-iron post + base collar
-  ctx.fillStyle = "#8a111a"
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1.2
-  ctx.fillRect(bx - 6, by - 4, 12, 5)
-  ctx.strokeRect(bx - 6, by - 4, 12, 5)
+  // 2. Classic Vintage Red Pillar Post Box (crisp 2px pixel art, centered on tile)
+  const OL = "#16121a"
 
-  // Vertical crimson post
-  const postH = 52
-  ctx.fillStyle = "#c91c28"
-  ctx.fillRect(bx - 3, by - postH, 6, postH - 3)
-  ctx.fillStyle = "#e83b47"
-  ctx.fillRect(bx - 2, by - postH, 2, postH - 3)
-  ctx.fillStyle = "#8c1019"
-  ctx.fillRect(bx + 1, by - postH, 2, postH - 3)
-  ctx.strokeRect(bx - 3, by - postH, 6, postH - 3)
+  // Stepped dark cast-iron plinth base
+  px(-7, 0, 14, 2, OL)
+  px(-6, -1, 12, 2, "#24212c")
+  px(-5, -1, 4, 1, "#3f3b4d")
+  px(2, -1, 3, 1, "#18151f")
+  px(-6, -3, 12, 2, OL)
+  px(-5, -3, 10, 2, "#2e2a38")
+  px(-4, -3, 3, 1, "#4a4559")
 
-  // Golden acorn finial on top of post
-  ctx.fillStyle = "#f2cb6e"
-  ctx.beginPath()
-  ctx.arc(bx, by - postH - 3, 3.6, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
-  ctx.fillStyle = "#fff4c8"
-  ctx.fillRect(bx - 1.5, by - postH - 5, 1.5, 1.5)
+  // Main cylindrical crimson body (x: -6..+6, y: -21..-3)
+  px(-6, -21, 12, 18, OL)
+  // 5-band cylindrical pixel shading (left-lit, right-shaded)
+  px(-5, -20, 1, 17, "#e63b47") // bright rim
+  px(-4, -20, 1, 17, "#ff7882") // crisp specular highlight
+  px(-3, -20, 4, 17, "#d1202c") // rich classic red
+  px(1, -20, 2, 17, "#a61620")  // mid shadow red
+  px(3, -20, 2, 17, "#730d15")  // deep right shadow
 
-  // 3. Left horizontal arm + hanging red plaque with golden "916"
-  const armY = by - 30
-  ctx.fillStyle = "#c91c28"
-  ctx.fillRect(bx - 21, armY - 2, 18, 4)
-  ctx.fillStyle = "#ea3a46"
-  ctx.fillRect(bx - 21, armY - 2, 18, 1.5)
-  ctx.strokeRect(bx - 21, armY - 2, 18, 4)
-  // Left end knob
-  ctx.fillStyle = "#c91c28"
-  ctx.beginPath()
-  ctx.arc(bx - 22, armY, 2.8, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
-  // Hanging plaque
-  ctx.fillStyle = "#b81722"
-  ctx.fillRect(bx - 19, armY + 3, 14, 10)
-  ctx.strokeRect(bx - 19, armY + 3, 14, 10)
-  ctx.fillStyle = "#f4cf74"
-  ctx.font = "bold 7px monospace"
+  // Lower cast-iron decorative collar + golden trim line
+  px(-5, -4, 10, 1, "#5c0910")
+  px(-5, -5, 10, 1, "#f2cb6e")
+  px(2, -5, 3, 1, "#b58b35")
+
+  // Upper decorative collar under cap
+  px(-5, -20, 10, 1, "#5c0910")
+
+  // Iconic front mail slot with brass hood + tiny cream envelope peeking out
+  px(-4, -18, 8, 3, OL)
+  px(-3, -18, 6, 1, "#f2cb6e") // golden brass hood
+  px(-3, -18, 2, 1, "#fff2be") // brass shine
+  px(-3, -17, 6, 1, "#1a0608") // dark mail slot opening
+  // Tiny cream envelope tucked in the slot with red wax seal
+  px(-2, -16, 4, 2, "#f8f0dc")
+  px(-2, -16, 4, 1, "#e5d7b8")
+  px(0, -16, 1, 1, "#d1202c")
+
+  // Centered golden brass "916" plaque on front face
+  px(-4, -13, 8, 6, OL)
+  px(-3, -12, 6, 4, "#241920")
+  px(-3, -13, 6, 1, "#f2cb6e")
+  px(-3, -8, 6, 1, "#c99b40")
+  ctx.fillStyle = "#ffd66b"
+  ctx.font = "bold 8px monospace"
   ctx.textAlign = "center"
   ctx.textBaseline = "middle"
-  ctx.fillText("916", bx - 12, armY + 8.5)
+  ctx.fillText("916", bx, by - 10 * u + 0.5)
 
-  // 4. Arched red metal mailbox body mounted to the right of the post
-  const mx = bx + 2
-  const my = by - 46
-  // Barrel side (left-to-right arched roof)
-  ctx.fillStyle = "#b31621"
-  ctx.beginPath()
-  ctx.moveTo(mx, my + 8)
-  ctx.quadraticCurveTo(mx + 4, my - 1, mx + 12, my)
-  ctx.lineTo(mx + 22, my + 4)
-  ctx.lineTo(mx + 22, my + 18)
-  ctx.lineTo(mx, my + 15)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
+  // Overhanging cast-iron cap brim + stepped pixel dome
+  px(-7, -23, 14, 3, OL)
+  px(-6, -22, 12, 1, "#5c0910") // underside shadow
+  px(-6, -23, 12, 1, "#d1202c")
+  px(-5, -23, 3, 1, "#ff7882")
+  px(2, -23, 4, 1, "#8c111a")
+  // Stepped dome tiers
+  px(-5, -25, 10, 2, OL)
+  px(-4, -24, 8, 1, "#c91c28")
+  px(-4, -24, 2, 1, "#f04d58")
+  px(2, -24, 2, 1, "#7a0e16")
+  px(-3, -26, 6, 1, OL)
+  px(-2, -25, 4, 1, "#d92532")
+  px(-2, -25, 1, 1, "#ff7882")
+  // Golden finial knob on very top
+  px(-1, -27, 2, 1, "#f2cb6e")
+  px(-1, -27, 1, 1, "#fff2be")
 
-  // Roof highlight stripe
-  ctx.fillStyle = "#e63946"
-  ctx.beginPath()
-  ctx.moveTo(mx + 2, my + 5)
-  ctx.quadraticCurveTo(mx + 6, my + 1, mx + 13, my + 2)
-  ctx.lineTo(mx + 21, my + 5)
-  ctx.lineTo(mx + 19, my + 7)
-  ctx.lineTo(mx + 3, my + 7)
-  ctx.closePath()
-  ctx.fill()
+  // 3. Crisp Pixel-Art Messenger Pigeon perched on the left-top of the dome
+  const lookCycle = time % 4.8
+  const bob = lookCycle < 0.35 || (lookCycle > 2.3 && lookCycle < 2.65) ? 1 : 0
+  const dir = Math.sin(time * 0.45) > -0.25 ? 1 : -1
+  const pOx = bx + 2
+  const pOy = by - 25 * u
 
-  // Front arched door face (facing viewer right-front)
-  ctx.fillStyle = "#c91c28"
-  ctx.beginPath()
-  ctx.moveTo(mx + 13, my + 19)
-  ctx.lineTo(mx + 13, my + 9)
-  ctx.quadraticCurveTo(mx + 19, my + 1, mx + 25, my + 9)
-  ctx.lineTo(mx + 25, my + 19)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
+  const ppx = (gx: number, gy: number, gw: number, gh: number, color: string) => {
+    ctx.fillStyle = color
+    const sx = dir === 1 ? pOx + gx * u : pOx - (gx + gw) * u
+    ctx.fillRect(sx, pOy + gy * u, gw * u, gh * u)
+  }
 
-  // Mail slot + golden lock knob
-  ctx.fillStyle = "#3a070c"
-  ctx.fillRect(mx + 15, my + 13, 8, 2)
-  ctx.fillStyle = "#d9dee8"
-  ctx.fillRect(mx + 18, my + 7, 2.5, 2.5)
-  ctx.fillStyle = "#f2cb6e"
-  ctx.beginPath()
-  ctx.arc(mx + 19.2, my + 10.5, 1.8, 0, Math.PI * 2)
-  ctx.fill()
-
-  // 5. Animated Messenger Pigeon perched naturally on top of the arched mailbox roof
-  const px = mx + 12
-  const py = my + 1
-  const breathe = Math.sin(time * 2.8) * 0.65
-  // Periodic natural head bob / looking around
-  const lookCycle = time % 4.6
-  const headBob =
-    lookCycle < 0.45
-      ? Math.sin((lookCycle / 0.45) * Math.PI) * 1.8
-      : lookCycle > 2.2 && lookCycle < 2.65
-        ? Math.sin(((lookCycle - 2.2) / 0.45) * Math.PI) * 1.4
-        : 0
-  const lookRight = Math.sin(time * 0.45) > -0.25 ? 1 : -1
-  // Periodic gentle wing ruffle
-  const ruffleCycle = time % 6.8
-  const wingRuffle = ruffleCycle < 0.5 ? Math.sin(ruffleCycle * 28) * 1.6 : 0
-
-  // Tiny orange feet gripping the red roof
-  ctx.strokeStyle = "#e08e36"
-  ctx.lineWidth = 1.4
-  ctx.beginPath()
-  ctx.moveTo(px - 2, py + 1)
-  ctx.lineTo(px - 2, py - 2)
-  ctx.moveTo(px + 2, py + 1)
-  ctx.lineTo(px + 2, py - 2)
-  ctx.stroke()
-
-  // Tiny white parchment scroll tied to messenger pigeon's leg
-  ctx.fillStyle = "#f7eed6"
-  ctx.fillRect(px + 1, py - 2.5, 4, 2.5)
-  ctx.fillStyle = "#c91c28"
-  ctx.fillRect(px + 2.5, py - 2.5, 1, 2.5)
+  // Tiny orange feet + parchment scroll on leg
+  ppx(-1, -1, 1, 1, "#e08e36")
+  ppx(1, -1, 1, 1, "#e08e36")
+  ppx(1, -2, 2, 1, "#f7eed6")
 
   // Tail feathers
-  ctx.fillStyle = "#525b6a"
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(px - 4 * lookRight, py - 5 + breathe)
-  ctx.lineTo(px - 11 * lookRight, py - 3 + breathe)
-  ctx.lineTo(px - 9 * lookRight, py - 7 + breathe)
-  ctx.closePath()
-  ctx.fill()
-  ctx.stroke()
+  ppx(-4, -3, 2, 1, OL)
+  ppx(-4, -2, 2, 1, "#525b6a")
 
-  // Pigeon plump body
-  ctx.fillStyle = "#a8b2c0"
-  ctx.beginPath()
-  ctx.ellipse(px, py - 6 + breathe, 6.2, 4.4, -0.15 * lookRight, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
+  // Plump pixel body + lighter chest + wing bar
+  ppx(-3, -5, 6, 4, OL)
+  ppx(-2, -4, 4, 3, "#a5b0bf")
+  ppx(1, -4, 2, 2, "#d8e0ea") // bright chest
+  ppx(-2, -4, 3, 2, "#788394") // folded wing
+  ppx(-1, -3, 2, 1, "#414957") // dark pigeon wing bar
 
-  // Lighter chest highlight
-  ctx.fillStyle = "#d5dce6"
-  ctx.beginPath()
-  ctx.ellipse(px + 2 * lookRight, py - 5.5 + breathe, 3.2, 2.6, 0, 0, Math.PI * 2)
-  ctx.fill()
+  // Iridescent teal neck + bobbing head + eye + tiny orange beak
+  ppx(1, -6 + bob, 2, 2, "#4b9178")
+  ppx(1, -8 + bob, 3, 3, OL)
+  ppx(1, -7 + bob, 2, 2, "#bec7d4")
+  ppx(2, -7 + bob, 1, 1, "#11151d") // crisp pixel eye
+  ppx(3, -6 + bob, 1, 1, "#e89a3c") // tiny orange beak
 
-  // Folded wing with dark pigeon bars + occasional ruffle
-  ctx.fillStyle = "#7e8999"
-  ctx.beginPath()
-  ctx.ellipse(px - 1 * lookRight, py - 6.2 + breathe - wingRuffle * 0.6, 4.8, 2.8 + Math.abs(wingRuffle) * 0.4, -0.18 * lookRight, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.strokeStyle = "#414957"
-  ctx.lineWidth = 1.1
-  ctx.beginPath()
-  ctx.moveTo(px - 3.5 * lookRight, py - 5.5 + breathe - wingRuffle * 0.5)
-  ctx.lineTo(px + 1 * lookRight, py - 7.5 + breathe - wingRuffle * 0.5)
-  ctx.stroke()
-
-  // Iridescent green/violet neck sheen
-  const hx = px + (4.2 + headBob * 0.6) * lookRight
-  const hy = py - 11.2 + breathe + headBob * 0.4
-  ctx.fillStyle = "#4b9178"
-  ctx.beginPath()
-  ctx.ellipse(px + 3.2 * lookRight, py - 8.6 + breathe, 2.6, 2.2, 0, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Head
-  ctx.fillStyle = "#b8c1ce"
-  ctx.strokeStyle = OUTLINE
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.arc(hx, hy, 3.2, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.stroke()
-
-  // Eye + tiny orange beak
-  ctx.fillStyle = "#0e121a"
-  ctx.fillRect(hx + 0.8 * lookRight - 0.6, hy - 0.9, 1.4, 1.4)
-  ctx.fillStyle = "#e89a3c"
-  ctx.beginPath()
-  ctx.moveTo(hx + 2.6 * lookRight, hy - 0.6)
-  ctx.lineTo(hx + 5.6 * lookRight, hy + 0.3)
-  ctx.lineTo(hx + 2.6 * lookRight, hy + 1.2)
-  ctx.closePath()
-  ctx.fill()
-
-  return { cx: bx + 2, cy: by - 28, rx: 28, ry: 34 }
+  return { cx: bx, cy: by - 26, rx: 24, ry: 34 }
 }
 
 function drawSamovarTable(
