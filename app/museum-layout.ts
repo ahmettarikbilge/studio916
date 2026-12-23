@@ -171,13 +171,22 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
   for (let r = 13; r <= 17; r++) setWall(4, r, "medya")
   for (let c = 4; c <= 7; c++) setWall(c, 17, "medya")
 
-  // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — compact tea lounge + open east exhibition halls
+  // 3. North-East & East Wing (Halkla İlişkiler ve Reklamcılık) — tea lounge + 4 staggered curatorial L-alcove pavilions
   for (let c = 23; c <= 28; c++) setWall(c, 5, "halkla")
   for (let r = 5; r <= 9; r++) setWall(28, r, "halkla")
-  for (let c = 26; c <= 36; c++) setWall(c, 12, "halkla")
-  for (let c = 31; c <= 36; c++) setWall(c, 16, "halkla")
-  for (let c = 26; c <= 36; c++) setWall(c, 20, "halkla")
-  for (let c = 26; c <= 36; c++) setWall(c, 24, "halkla")
+  // Pavilion 1: Upper-West L-alcove facing banner promenade & central court
+  for (let c = 26; c <= 31; c++) setWall(c, 12, "halkla")
+  for (let r = 12; r <= 17; r++) setWall(26, r, "halkla")
+  // Pavilion 2: Upper-East L-alcove stepped down from Tea Lounge
+  for (let c = 31; c <= 36; c++) setWall(c, 15, "halkla")
+  for (let r = 15; r <= 18; r++) setWall(31, r, "halkla")
+  // Pavilion 3: Lower-West C-alcove with open east courtyard
+  for (let c = 26; c <= 30; c++) setWall(c, 20, "halkla")
+  for (let r = 20; r <= 24; r++) setWall(26, r, "halkla")
+  for (let c = 26; c <= 30; c++) setWall(c, 24, "halkla")
+  // Pavilion 4: Lower-East L-alcove opening to south promenade
+  for (let c = 33; c <= 36; c++) setWall(c, 21, "halkla")
+  for (let r = 21; r <= 25; r++) setWall(33, r, "halkla")
 
   // 4. South & South-West Wing (Görsel İletişim Tasarımı) — compact labyrinthine exhibition halls
   for (let c = 0; c <= 7; c++) setWall(c, 21, "gorsel")
