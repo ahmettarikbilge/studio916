@@ -9,6 +9,14 @@ export const SPAWN = { col: 18.5, row: 14.5 }
 export const MAILBOX = { col: 14, row: 17, viewCol: 14, viewRow: 18 }
 export const SAMOVAR = { col: 29, row: 6, viewCol: 29, viewRow: 7 }
 export const HERMES = { col: 1, row: 1, viewCol: 1, viewRow: 2 }
+export const LINKEDIN_FRAME = {
+  col: 0,
+  row: 24,
+  facing: "E" as const,
+  viewCol: 1,
+  viewRow: 24,
+  url: "https://www.linkedin.com/in/ahmettarikbilge",
+}
 
 export type WingId = "atrium" | "medya" | "halkla" | "gorsel"
 
@@ -236,7 +244,8 @@ export function buildMuseumMap(shows: Show[], likeCounts: Record<string, number>
         grid[r][c + 1] === "floor" &&
         !isW(c + 1, r + 1) &&
         !isW(c + 1, r - 1) &&
-        !(c === 23 && r >= 13 && r <= 20)
+        !(c === 23 && r >= 13 && r <= 20) &&
+        !(c === LINKEDIN_FRAME.col && r === LINKEDIN_FRAME.row)
       ) {
         candidates.push({ wing, col: c, row: r, facing: "E" })
       }

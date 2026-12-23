@@ -1,6 +1,6 @@
 "use client"
 import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react"
-import { Clapperboard, Coffee, Compass, CornerDownRight, Film, Heart, Info, Lock, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
+import { Clapperboard, Coffee, Compass, CornerDownRight, ExternalLink, Film, Heart, Info, Lock, Mail, MessageCircle, Play, Send, Volume2, VolumeX, X } from "lucide-react"
 import { CommentsDrawer } from "./CommentsDrawer"
 
 function TicaretEmblemIcon({ size = 14 }: { size?: number }) {
@@ -31,6 +31,7 @@ import { urlFor, type Show } from "./model"
 import {
   COLS,
   HERMES,
+  LINKEDIN_FRAME,
   MAILBOX,
   ROWS,
   SAMOVAR,
@@ -2391,6 +2392,121 @@ function drawPaintingOnWall(
   return { slot, cx, cy, rx: 19, ry: 22 }
 }
 
+function drawLinkedinFrameOnWall(
+  ctx: CanvasRenderingContext2D,
+  col: number,
+  row: number,
+  highlighted: boolean,
+  time: number,
+): MailboxHit {
+  const bottom = isoToScreen(col + 1, row + 1)
+  const right = isoToScreen(col + 1, row)
+  const p0 = bottom
+  const p1 = right
+  const ux = p1.x - p0.x
+  const uy = p1.y - p0.y
+  const uA = 0.14
+  const uB = 0.86
+  const topY = -WALL_H + 10
+  const botY = -WALL_H + 49
+
+  const tl = { x: p0.x + ux * uA, y: p0.y + uy * uA + topY }
+  const tr = { x: p0.x + ux * uB, y: p0.y + uy * uB + topY }
+  const br = { x: p0.x + ux * uB, y: p0.y + uy * uB + botY }
+  const bl = { x: p0.x + ux * uA, y: p0.y + uy * uA + botY }
+
+  const cx = (tl.x + br.x) / 2
+  const cy = (tl.y + br.y) / 2
+
+  // Warm museum spotlight cone above the LinkedIn frame
+  const pulse = 0.24 + Math.sin(time * 2.2) * 0.04
+  const grad = ctx.createLinearGradient(cx, tl.y - 8, cx, bl.y + 10)
+  grad.addColorStop(0, `rgba(130, 198, 255, ${highlighted ? 0.56 : pulse})`)
+  grad.addColorStop(1, "rgba(130, 198, 255, 0)")
+  ctx.fillStyle = grad
+  ctx.beginPath()
+  ctx.moveTo(cx - 4, tl.y - 6)
+  ctx.lineTo(cx + 4, tl.y - 6)
+  ctx.lineTo(br.x + 7, br.y + 5)
+  ctx.lineTo(bl.x - 7, bl.y + 5)
+  ctx.closePath()
+  ctx.fill()
+
+  // Brass gallery lamp bar
+  ctx.fillStyle = "#f2cb7a"
+  ctx.fillRect(Math.round((tl.x + tr.x) / 2 - 5), Math.round((tl.y + tr.y) / 2 - 6), 10, 3)
+
+  // Gilded outer frame with crisp outline
+  ctx.fillStyle = highlighted ? "#ffe5a3" : "#d9b15f"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(tl.x, tl.y)
+  ctx.lineTo(tr.x, tr.y)
+  ctx.lineTo(br.x, br.y)
+  ctx.lineTo(bl.x, bl.y)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+
+  // Skewed inner 100x100 LinkedIn plaque
+  const pad = 2.4
+  const itl = { x: tl.x + (tr.x - tl.x) * 0.11, y: tl.y + (tr.y - tl.y) * 0.11 + pad }
+  const itr = { x: tr.x - (tr.x - tl.x) * 0.11, y: tr.y - (tr.y - tl.y) * 0.11 + pad }
+  const ibl = { x: bl.x + (br.x - bl.x) * 0.11, y: bl.y + (br.y - bl.y) * 0.11 - pad }
+
+  ctx.save()
+  ctx.transform(
+    (itr.x - itl.x) / 100,
+    (itr.y - itl.y) / 100,
+    (ibl.x - itl.x) / 100,
+    (ibl.y - itl.y) / 100,
+    itl.x,
+    itl.y,
+  )
+  const bg = ctx.createLinearGradient(0, 0, 0, 100)
+  bg.addColorStop(0, "#0a66c2")
+  bg.addColorStop(1, "#004182")
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, 100, 100)
+
+  // Crisp inner white border
+  ctx.strokeStyle = "rgba(255,255,255,0.28)"
+  ctx.lineWidth = 4
+  ctx.strokeRect(6, 6, 88, 88)
+
+  // Iconic LinkedIn "in" rounded square badge
+  ctx.fillStyle = "#ffffff"
+  ctx.beginPath()
+  ctx.roundRect(22, 16, 56, 48, 10)
+  ctx.fill()
+  ctx.fillStyle = "#0a66c2"
+  ctx.font = "900 36px -apple-system, BlinkMacSystemFont, sans-serif"
+  ctx.textAlign = "center"
+  ctx.textBaseline = "middle"
+  ctx.fillText("in", 50, 42)
+
+  // Subtle monogram underneath
+  ctx.fillStyle = "#ffffff"
+  ctx.font = "bold 12px monospace"
+  ctx.fillText("ATB", 50, 81)
+  ctx.restore()
+
+  if (highlighted) {
+    ctx.strokeStyle = "#fff5cc"
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.moveTo(tl.x, tl.y)
+    ctx.lineTo(tr.x, tr.y)
+    ctx.lineTo(br.x, br.y)
+    ctx.lineTo(bl.x, bl.y)
+    ctx.closePath()
+    ctx.stroke()
+  }
+
+  return { cx, cy, rx: 22, ry: 25 }
+}
+
 export function Gallery({
   shows,
   likeCounts,
@@ -2418,6 +2534,7 @@ export function Gallery({
     pendingMailbox: false,
     pendingSamovar: false,
     pendingHermes: false,
+    pendingLinkedin: false,
     targetMarker: null as { col: number; row: number; ttl: number } | null,
   })
   const cameraRef = useRef({
@@ -2451,6 +2568,9 @@ export function Gallery({
   const hermesHitRef = useRef<MailboxHit | null>(null)
   const hoverHermesRef = useRef(false)
   const nearHermesRef = useRef(false)
+  const linkedinHitRef = useRef<MailboxHit | null>(null)
+  const hoverLinkedinRef = useRef(false)
+  const nearLinkedinRef = useRef(false)
   const teaRef = useRef({
     sipsLeft: 0,
     sipping: 0,
@@ -2621,6 +2741,8 @@ export function Gallery({
   const [hoverHermes, setHoverHermes] = useState(false)
   const [nearHermes, setNearHermes] = useState(false)
   const [hermesOpen, setHermesOpen] = useState(false)
+  const [nearLinkedin, setNearLinkedin] = useState(false)
+  const [linkedinOpen, setLinkedinOpen] = useState(false)
   const [hasTea, setHasTea] = useState(false)
   const [mailboxOpen, setMailboxOpen] = useState(false)
   const [notes, setNotes] = useState<GuestbookNote[]>([])
@@ -3022,12 +3144,13 @@ export function Gallery({
         if (reelCommentsOpen) setReelCommentsOpen(false)
         else if (reelInfoOpen) setReelInfoOpen(false)
         else if (hermesOpen) setHermesOpen(false)
+        else if (linkedinOpen) setLinkedinOpen(false)
         else if (mailboxOpen) setMailboxOpen(false)
         else if (selected) setSelected(null)
         else onExit()
         return
       }
-      if (mailboxOpen || hermesOpen || reelCommentsOpen || reelInfoOpen) return
+      if (mailboxOpen || hermesOpen || linkedinOpen || reelCommentsOpen || reelInfoOpen) return
       if (!ev.metaKey && !ev.ctrlKey && !ev.altKey) {
         if (ev.key === "+" || ev.key === "=" || ev.code === "NumpadAdd") {
           ev.preventDefault()
@@ -3073,6 +3196,9 @@ export function Gallery({
         } else if (nearHermes) {
           ev.preventDefault()
           setHermesOpen(true)
+        } else if (nearLinkedin) {
+          ev.preventDefault()
+          setLinkedinOpen(true)
         } else if (nearSamovar) {
           ev.preventDefault()
           takeOrSipTea()
@@ -3089,7 +3215,7 @@ export function Gallery({
       window.removeEventListener("keydown", down)
       window.removeEventListener("keyup", up)
     }
-  }, [hermesOpen, mailboxOpen, nearHermes, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
+  }, [hermesOpen, linkedinOpen, mailboxOpen, nearHermes, nearLinkedin, nearMailbox, nearSamovar, nearby, onExit, reelCommentsOpen, reelInfoOpen, selected])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -3235,6 +3361,9 @@ export function Gallery({
           } else if (p.path.length === 0 && p.pendingHermes) {
             p.pendingHermes = false
             setHermesOpen(true)
+          } else if (p.path.length === 0 && p.pendingLinkedin) {
+            p.pendingLinkedin = false
+            setLinkedinOpen(true)
           }
         } else {
           p.col += (dx / dist) * speed * dt
@@ -3526,6 +3655,10 @@ export function Gallery({
         const isNearHm = hmDist < 2.15
         nearHermesRef.current = isNearHm
         setNearHermes((prev) => (prev === isNearHm ? prev : isNearHm))
+        const liDist = Math.hypot(p.col - (LINKEDIN_FRAME.viewCol + 0.5), p.row - (LINKEDIN_FRAME.viewRow + 0.5))
+        const isNearLi = liDist < 1.85
+        nearLinkedinRef.current = isNearLi
+        setNearLinkedin((prev) => (prev === isNearLi ? prev : isNearLi))
       }
 
       // Render crisp HD-2D museum scene
@@ -3600,6 +3733,15 @@ export function Gallery({
             )
             if (c === 23 && r >= 14 && r <= 19 && welcomeBannerRef.current) {
               drawWelcomeBannerSlice(ctx, welcomeBannerRef.current, c, r)
+            }
+            if (c === LINKEDIN_FRAME.col && r === LINKEDIN_FRAME.row) {
+              linkedinHitRef.current = drawLinkedinFrameOnWall(
+                ctx,
+                c,
+                r,
+                hoverLinkedinRef.current || nearLinkedinRef.current,
+                t,
+              )
             }
             const wallPanels = panelsByWall.get(`${c},${r}`)
             if (wallPanels) {
@@ -3763,6 +3905,7 @@ export function Gallery({
     toMailbox = false,
     toSamovar = false,
     toHermes = false,
+    toLinkedin = false,
   ) {
     const p = playerRef.current
     const path = findPath(map.grid, p.col, p.row, goalCol, goalRow)
@@ -3771,6 +3914,7 @@ export function Gallery({
       else if (toMailbox) openMailbox()
       else if (toSamovar) takeOrSipTea()
       else if (toHermes) setHermesOpen(true)
+      else if (toLinkedin) setLinkedinOpen(true)
       return
     }
     p.path = path
@@ -3778,6 +3922,7 @@ export function Gallery({
     p.pendingMailbox = toMailbox
     p.pendingSamovar = toSamovar
     p.pendingHermes = toHermes
+    p.pendingLinkedin = toLinkedin
     const end = path[path.length - 1]
     p.targetMarker = { col: end.col, row: end.row, ttl: 1.1 }
   }
@@ -3797,26 +3942,38 @@ export function Gallery({
     return Boolean(hm && Math.abs(wx - hm.cx) <= hm.rx && Math.abs(wy - hm.cy) <= hm.ry)
   }
 
+  function isHitLinkedin(wx: number, wy: number) {
+    const li = linkedinHitRef.current
+    return Boolean(li && Math.abs(wx - li.cx) <= li.rx && Math.abs(wy - li.cy) <= li.ry)
+  }
+
   function handleTapAt(wx: number, wy: number) {
     if (isHitMailbox(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (MAILBOX.col + 0.5), p.row - (MAILBOX.row + 0.5))
       if (dist < 2.2) openMailbox()
-      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true, false, false)
+      else walkTo(MAILBOX.viewCol, MAILBOX.viewRow, null, true, false, false, false)
       return
     }
     if (isHitSamovar(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (SAMOVAR.col + 0.5), p.row - (SAMOVAR.row + 0.5))
       if (dist < 2.15) takeOrSipTea()
-      else walkTo(SAMOVAR.viewCol, SAMOVAR.viewRow, null, false, true, false)
+      else walkTo(SAMOVAR.viewCol, SAMOVAR.viewRow, null, false, true, false, false)
       return
     }
     if (isHitHermes(wx, wy)) {
       const p = playerRef.current
       const dist = Math.hypot(p.col - (HERMES.col + 0.5), p.row - (HERMES.row + 0.5))
       if (dist < 2.15) setHermesOpen(true)
-      else walkTo(HERMES.viewCol, HERMES.viewRow, null, false, false, true)
+      else walkTo(HERMES.viewCol, HERMES.viewRow, null, false, false, true, false)
+      return
+    }
+    if (isHitLinkedin(wx, wy)) {
+      const p = playerRef.current
+      const dist = Math.hypot(p.col - (LINKEDIN_FRAME.viewCol + 0.5), p.row - (LINKEDIN_FRAME.viewRow + 0.5))
+      if (dist < 2.1) window.open(LINKEDIN_FRAME.url, "_blank", "noopener,noreferrer")
+      else walkTo(LINKEDIN_FRAME.viewCol, LINKEDIN_FRAME.viewRow, null, false, false, false, true)
       return
     }
     const hit = findHitSlot(wx, wy)
@@ -3910,6 +4067,7 @@ export function Gallery({
         p.pendingMailbox = false
         p.pendingSamovar = false
         p.pendingHermes = false
+        p.pendingLinkedin = false
         p.targetMarker = null
       }
       if (js.active) {
@@ -3940,7 +4098,11 @@ export function Gallery({
       hoverHermesRef.current = hmHit
       setHoverHermes(hmHit)
     }
-    const hit = mbHit || smHit || hmHit ? null : findHitSlot(wx, wy)
+    const liHit = mbHit || smHit || hmHit ? false : isHitLinkedin(wx, wy)
+    if (hoverLinkedinRef.current !== liHit) {
+      hoverLinkedinRef.current = liHit
+    }
+    const hit = mbHit || smHit || hmHit || liHit ? null : findHitSlot(wx, wy)
     const id = hit ? hit.index : null
     if (hoverIdRef.current !== id) {
       hoverIdRef.current = id
@@ -4099,7 +4261,7 @@ export function Gallery({
       </div>
 
       <div className="galleryControls">
-        {(nearMailbox || nearHermes || nearSamovar || nearby) && (
+        {(nearMailbox || nearHermes || nearLinkedin || nearSamovar || nearby) && (
           nearMailbox ? (
             <button type="button" className="primary galleryPrompt" onClick={openMailbox}>
               <Mail size={20} />
@@ -4112,6 +4274,18 @@ export function Gallery({
               <span className="galleryPromptTitle">Hermes</span>
               <span className="galleryPromptAct">Oku</span>
             </button>
+          ) : nearLinkedin ? (
+            <a
+              className="primary galleryPrompt"
+              href={LINKEDIN_FRAME.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ textDecoration: "none" }}
+            >
+              <ExternalLink size={20} />
+              <span className="galleryPromptTitle">Ahmet Tarık Bilge</span>
+              <span className="galleryPromptAct">LinkedIn</span>
+            </a>
           ) : nearSamovar ? (
             <button type="button" className="primary galleryPrompt" onClick={takeOrSipTea}>
               <Coffee size={20} />
@@ -4363,6 +4537,39 @@ export function Gallery({
                 </div>
               )
             })()}
+          </div>
+        </div>
+      )}
+
+      {linkedinOpen && (
+        <div className="shade galleryShade" onClick={() => setLinkedinOpen(false)}>
+          <div
+            className="drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ahmet Tarık Bilge LinkedIn"
+            onClick={(ev) => ev.stopPropagation()}
+            style={{ maxWidth: 400, padding: "20px 24px 26px" }}
+          >
+            <div className="drawerTop" style={{ marginBottom: 14 }}>
+              <h2>Ahmet Tarık Bilge</h2>
+              <button autoFocus type="button" aria-label="Kapat" onClick={() => setLinkedinOpen(false)}>
+                <X />
+              </button>
+            </div>
+            <p style={{ margin: "0 0 18px", lineHeight: 1.6, fontSize: 14.5, color: "#e5e0d8" }}>
+              Studio 916 projesinin yaratıcısı Ahmet Tarık Bilge&apos;nin LinkedIn profiline aşağıdan doğrudan ulaşabilirsiniz.
+            </p>
+            <a
+              className="primary wide"
+              href={LINKEDIN_FRAME.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ textDecoration: "none" }}
+              onClick={() => setLinkedinOpen(false)}
+            >
+              <ExternalLink size={17} /> LinkedIn Profiline Git
+            </a>
           </div>
         </div>
       )}
