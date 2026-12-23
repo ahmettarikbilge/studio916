@@ -186,9 +186,18 @@ async function handle(req:Request){
  }
  if(op==='update'){
    if(!owner&&!admin)denied()
-   const body=z.object({title:text(80)}).safeParse(await req.json())
-   if(!body.success)fail('Film adı 1–80 karakter arasında olmalı.')
-   data={...data,title:body.data.title}
+   const body=z.object({
+     title:text(80),
+     dept:text(65).refine(d=>departments.includes(d)).optional(),
+     genre:text(30).optional(),
+   }).safeParse(await req.json())
+   if(!body.success)fail('Bilgiler geçersiz. Film adı 1–80 karakter arasında olmalı.')
+   data={
+     ...data,
+     title:body.data.title,
+     ...(admin&&body.data.dept?{dept:body.data.dept}:{}),
+     ...(admin&&body.data.genre?{genre:body.data.genre}:{}),
+   }
    await db().prepare("UPDATE projects SET details=? WHERE id=?").bind(JSON.stringify({data,state,posterType}),id).run()
    return json({ok:true})
  }

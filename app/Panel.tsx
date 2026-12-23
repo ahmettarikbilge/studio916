@@ -35,7 +35,7 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  const [access,grant]=useState<Access>(),[personal,showMine]=useState<Data>()
  const [poster,setPoster]=useState<File>(),[videos,attach]=useState<(File|undefined)[]>([]),[compressing,lock]=useState(false)
  const [members,setMembers]=useState([0]),[serial,advance]=useState(1)
- const [editingId,setEditingId]=useState(''),[editTitle,setEditTitle]=useState(''),[editPoster,setEditPoster]=useState<File>(),[editVideo,setEditVideo]=useState<File>()
+ const [editingId,setEditingId]=useState(''),[editTitle,setEditTitle]=useState(''),[editDept,setEditDept]=useState(''),[editGenre,setEditGenre]=useState(''),[editPoster,setEditPoster]=useState<File>(),[editVideo,setEditVideo]=useState<File>(),[adminQuery,setAdminQuery]=useState('')
  const preview=usePreview(poster)
  useEffect(()=>{
   const err=new URLSearchParams(location.search).get('auth_error')
@@ -71,7 +71,6 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  {msg&&<p role="alert" className="message">{msg}</p>}
  <button className="primary wide" disabled={busy}><KeyRound size={18}/>{busy?'Kontrol ediliyor…':'Alanımı aç'}</button>
  </form>
- <small>T.C. Kimlik Numaranız açık metin olarak saklanmaz; yalnızca tek yönlü şifreli özetiyle doğrulanır.</small>
  {initial.account?<><p>{initial.account}</p><a href={logout} target="_top">Hesaptan çık</a>
  {initial.mine.map(s=><p key={s.id}>{s.title} · {labels[s.status]}<br/>{s.feedback}</p>)}</>:<a className="teacher" href={login} target="_top">Akademisyen girişi · Google</a>}
  </section>
@@ -120,7 +119,10 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
   ev.preventDefault()
   run(async()=>{
    const nextTitle=editTitle.trim()
-   if(!nextTitle&&!editPoster&&!editVideo)throw Error('Değiştirmek için başlık, afiş veya video seçin.')
+   const nextDept=editDept.trim()
+   const nextGenre=editGenre.trim()
+   const metaChanged=(nextTitle&&nextTitle!==s.title)||(admin&&nextDept&&nextDept!==s.dept)||(admin&&nextGenre&&nextGenre!==s.genre)
+   if(!metaChanged&&!editPoster&&!editVideo)throw Error('Değiştirmek için başlık, bölüm, tür, afiş veya video seçin.')
    if(editPoster){
     if(editPoster.size>maxPoster||!['image/jpeg','image/png','image/webp'].includes(editPoster.type))throw Error('En fazla 3 MB JPEG, PNG veya WebP afiş seçin.')
    }
@@ -128,9 +130,9 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
     setMsg('Yeni video kontrol ediliyor…')
     await checkVideo(editVideo)
    }
-   if(nextTitle&&nextTitle!==s.title){
-    setMsg('Başlık güncelleniyor…')
-    await api('?op=update&id='+s.id,{title:nextTitle},access)
+   if(metaChanged){
+    setMsg('Bilgiler güncelleniyor…')
+    await api('?op=update&id='+s.id,{title:nextTitle||s.title,...(admin?{dept:nextDept||s.dept,genre:nextGenre||s.genre}:{})},access)
    }
    if(editPoster){
     setMsg('Yeni afiş yükleniyor…')
@@ -142,7 +144,7 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
     setProgress(0)
     await uploadReplace(s.id,1,editVideo)
    }
-   setEditingId('');setEditTitle('');setEditPoster(undefined);setEditVideo(undefined);setProgress(0)
+   setEditingId('');setEditTitle('');setEditDept('');setEditGenre('');setEditPoster(undefined);setEditVideo(undefined);setProgress(0)
    setMsg('Değişiklikler anında canlıya yansıtıldı.')
   })
  }
@@ -181,9 +183,10 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  {busy&&<progress value={progress} max={100}/>}
  </fieldset></form>:null}
  {msg&&<p role="status" className="message">{msg}</p>}
- {!form&&<><div className="row"><h3>Teslimler</h3><select className="filter" aria-label="Teslim durumu" value={filter} onChange={ev=>setFilter(ev.target.value)}><option value="">Tümü</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></div>
+ {!form&&<><div className="row"><h3>{admin?'Tüm Projeler ('+mine.length+')':'Teslimler'}</h3><select className="filter" aria-label="Teslim durumu" value={filter} onChange={ev=>setFilter(ev.target.value)}><option value="">Tümü</option>{Object.entries(labels).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></div>
+ {admin&&<input type="search" placeholder="Eser, öğrenci veya bölüm ara..." value={adminQuery} onChange={ev=>setAdminQuery(ev.target.value)} style={{marginBottom:8}}/>}
  {!mine.length&&<p>Henüz teslim yok.</p>}
- {mine.filter(s=>!filter||s.status===filter).map(s=><details className="block" key={s.id+s.status}>
+ {mine.filter(s=>(!filter||s.status===filter)&&(!adminQuery.trim()||[s.title,s.crew,s.dept,s.genre,s.student||''].join(' ').toLocaleLowerCase('tr').includes(adminQuery.trim().toLocaleLowerCase('tr')))).map(s=><details className="block" key={s.id+s.status}>
  <summary><b>{s.title}</b><small>{labels[s.status]} · {s.episodes.length} bölüm</small></summary>
  <p>{s.student&&<>Öğrenci no · {s.student}<br/></>}{s.dept} · {s.term} · {s.genre}</p><p>{s.story}</p><p>{s.crew}</p>
  {(admin||s.status==='live')&&s.status!=='upload'&&<><img className="mini" src={urlFor(s,0)} alt="Afiş"/>{s.episodes.map((name,k)=><details key={k}><summary><Film size={16}/> {k+1}. {name}</summary><video preload="none" controls playsInline src={urlFor(s,k+1)}/></details>)}</>}
@@ -195,12 +198,14 @@ export function Panel({data:initial,reload:refresh,login,logout}:{data:Data;relo
  <div className="row" style={{marginTop:10}}>
   <button type="button" className="secondary" disabled={busy||compressing} onClick={()=>{
    if(editingId===s.id){setEditingId('');setEditPoster(undefined);setEditVideo(undefined)}
-   else{setEditingId(s.id);setEditTitle(s.title);setEditPoster(undefined);setEditVideo(undefined);setMsg('')}
+   else{setEditingId(s.id);setEditTitle(s.title);setEditDept(s.dept);setEditGenre(s.genre);setEditPoster(undefined);setEditVideo(undefined);setMsg('')}
   }}><Pencil size={16}/> {editingId===s.id?'Vazgeç':'Değiştir'}</button>
   <button type="button" disabled={busy||compressing} onClick={()=>{if(confirm('Bu eser ve dosyaları kalıcı olarak kaldırılsın mı?'))run(async()=>{await api('?op=discard&id='+s.id,{},access);setMsg(s.title+' kaldırıldı.')})}}><Trash2 size={16}/> Kaldır</button>
  </div>
  {editingId===s.id&&<form onSubmit={ev=>saveEdit(s,ev)} style={{marginTop:12}}><fieldset disabled={busy}>
   <label>Eser adı<input value={editTitle} onChange={ev=>setEditTitle(ev.target.value)} required maxLength={80}/></label>
+  {admin&&<><label>Bölüm<select value={editDept} onChange={ev=>setEditDept(ev.target.value)}>{departments.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
+  <label>Tür<input value={editGenre} onChange={ev=>setEditGenre(ev.target.value)} maxLength={30} placeholder="Dizi, Bireysel..."/></label></>}
   <label>Yeni afiş (isteğe bağlı · JPEG/PNG/WebP · 3 MB)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={ev=>setEditPoster(ev.target.files?.[0])}/></label>
   <p style={{margin:'8px 0 4px'}}>Yeni 9:16 MP4 video (isteğe bağlı)</p>
   <VideoField index={0} busy={compressing} onBusy={lock} onChange={f=>setEditVideo(f)}/>
