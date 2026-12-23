@@ -2575,6 +2575,7 @@ export function Gallery({
   const welcomeBannerRef = useRef<HTMLCanvasElement | null>(null)
   const texturesRef = useRef<MuseumTexturePack | null>(null)
   const hoverIdRef = useRef<number | null>(null)
+  const gbSwipeRef = useRef<{ x: number; y: number } | null>(null)
 
   const [activeWing, setActiveWing] = useState<WingId>("atrium")
   const [selected, setSelected] = useState<PanelSlot | null>(null)
@@ -2744,6 +2745,7 @@ export function Gallery({
         setNotes((prev) => [...prev, json.note!])
         setReplyText("")
         setReplyingTo(null)
+        setActiveNoteId(parentId)
       }
     } catch {
       // ignore
@@ -4182,18 +4184,45 @@ export function Gallery({
       </div>
 
       {mailboxOpen && (
-        <div className="shade galleryShade" onClick={() => setMailboxOpen(false)}>
-          <div
-            className="guestbookModal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Posta Kutusu 916"
-            onClick={(ev) => ev.stopPropagation()}
-          >
+        <div
+          className="guestbookOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Posta Kutusu 916"
+          onPointerDown={(ev) => {
+            if (!ev.isPrimary || (ev.target as Element).closest("input,textarea,button")) {
+              gbSwipeRef.current = null
+              return
+            }
+            gbSwipeRef.current = { x: ev.clientX, y: ev.clientY }
+          }}
+          onPointerUp={(ev) => {
+            const start = gbSwipeRef.current
+            gbSwipeRef.current = null
+            if (!start || !ev.isPrimary) return
+            const dx = ev.clientX - start.x
+            const dy = ev.clientY - start.y
+            if (Math.abs(dx) > 54 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+              setMailboxOpen(false)
+            }
+          }}
+          onPointerCancel={() => {
+            gbSwipeRef.current = null
+          }}
+        >
+          <div className="guestbookModal">
             <div className="guestbookTop">
-              <div className="guestbookStamp">POSTA KUTUSU 916 · {todayLabel}</div>
-              <button type="button" aria-label="Kapat" onClick={() => setMailboxOpen(false)}>
-                <X />
+              <div className="guestbookStamp">
+                <strong>POSTA KUTUSU 916</strong>
+                <span>· {todayLabel}</span>
+              </div>
+              <button
+                type="button"
+                className="guestbookCloseBtn"
+                aria-label="Kapat"
+                onClick={() => setMailboxOpen(false)}
+              >
+                <X size={20} />
               </button>
             </div>
 
@@ -4208,7 +4237,7 @@ export function Gallery({
               <textarea
                 rows={3}
                 maxLength={280}
-                placeholder="Sergiden aklında kalanı, bir izini ya da güzel bir sözünü bırak..."
+                placeholder="Notunuzu buraya yazın"
                 value={noteText}
                 onChange={(ev) => setNoteText(ev.target.value)}
                 required
@@ -4217,10 +4246,11 @@ export function Gallery({
                 <span className="guestbookCount">{noteText.length}/280</span>
                 <button
                   type="submit"
-                  className="primary"
+                  className="primary guestbookSendBtn"
+                  aria-label="Notu bırak"
                   disabled={noteBusy || noteText.trim().length < 2}
                 >
-                  <Send size={15} /> {noteBusy ? "Gönderiliyor..." : "Notu Bırak"}
+                  <Send size={16} />
                 </button>
               </div>
               {noteStatus && <div className="guestbookStatus">{noteStatus}</div>}
@@ -4229,7 +4259,7 @@ export function Gallery({
             {(() => {
               const topNotes = notes
                 .filter((n) => !n.parentId)
-                .sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0) || b.created - a.created)
+                .sort((a, b) => b.created - a.created)
               const repliesByParent = new Map<string, GuestbookNote[]>()
               for (const n of notes) {
                 if (!n.parentId) continue
@@ -4257,8 +4287,14 @@ export function Gallery({
                       return (
                         <div key={n.id} className="guestbookThread">
                           <article
-                            className="guestbookCard"
-                            onClick={() => setActiveNoteId((cur) => (cur === n.id ? null : n.id))}
+                            className={isExpanded ? "guestbookCard expanded" : "guestbookCard"}
+                            onClick={() => {
+                              setActiveNoteId((cur) => {
+                                const next = cur === n.id ? null : n.id
+                                if (next === null && replyingTo === n.id) setReplyingTo(null)
+                                return next
+                              })
+                            }}
                           >
                             <div className="guestbookCardBody">
                               <div className="guestbookCardMeta">
@@ -4266,8 +4302,13 @@ export function Gallery({
                                 <time>{formatNoteDate(n.created)}</time>
                               </div>
                               <p>{n.message}</p>
-                              {isExpanded && (
-                                <div className="guestbookCardActions">
+                              <div className="guestbookCardFoot">
+                                {replies.length > 0 && (
+                                  <span className="guestbookReplyHint">
+                                    <MessageCircle size={12} /> {replies.length} yanıt
+                                  </span>
+                                )}
+                                {isExpanded && (
                                   <button
                                     type="button"
                                     className="guestbookReplyBtn"
@@ -4278,8 +4319,8 @@ export function Gallery({
                                   >
                                     <CornerDownRight size={13} /> Yanıtla
                                   </button>
-                                </div>
-                              )}
+                                )}
+                              </div>
                             </div>
                             <button
                               type="button"
@@ -4322,6 +4363,7 @@ export function Gallery({
                                 <button
                                   type="submit"
                                   className="primary"
+                                  aria-label="Yanıtı gönder"
                                   disabled={replyBusy || replyText.trim().length < 2}
                                 >
                                   <Send size={13} />
@@ -4330,7 +4372,7 @@ export function Gallery({
                             </form>
                           )}
 
-                          {replies.length > 0 && (
+                          {isExpanded && replies.length > 0 && (
                             <div className="guestbookReplies">
                               {replies.map((r) => {
                                 const rLiked = likedNotes.includes(r.id)

@@ -50,7 +50,7 @@ export async function GET() {
     await ensureTable(db)
     const { results } = await db
       .prepare(
-        "SELECT id, author, message, created, likes, parent_id AS parentId FROM guestbook_notes ORDER BY likes DESC, created DESC LIMIT 200",
+        "SELECT id, author, message, created, likes, parent_id AS parentId FROM guestbook_notes ORDER BY created DESC LIMIT 200",
       )
       .all<GuestbookNote>()
     return Response.json({ notes: results ?? [] })
