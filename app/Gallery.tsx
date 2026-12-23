@@ -2507,15 +2507,33 @@ function drawLinkedinFrameOnWall(
   return { cx, cy, rx: 22, ry: 25 }
 }
 
-const DEAN_BOOK_DIALOGUE: { speaker: "player" | "dean"; text: string }[] = [
-  { speaker: "player", text: "Hocam, Don Kişot: Gerçeğin Peşinde'yi okudum!" },
-  { speaker: "dean", text: "Nasıl buldun? Don Kişot ve Sancho günümüze geldiler." },
-  { speaker: "player", text: "Kurtuba'daki o gizemli karşılaşma çok etkileyiciydi." },
-  { speaker: "dean", text: "Modern dünyanın vaatleri arasında hakikati arıyorlar." },
-  { speaker: "player", text: "Sancho'nun yarı yanmış günlük sayfaları harika detay!" },
-  { speaker: "dean", text: "Efendisinden gizli notlarda bambaşka bir gerçek var." },
-  { speaker: "player", text: "Sanat, kimlik ve delilik çizgisi çok düşündürdü." },
-  { speaker: "dean", text: "Gerçeğin peşine düşmek biraz Don Kişot cesareti ister." },
+const DEAN_BOOK_DIALOGUES: { speaker: "player" | "dean"; text: string }[][] = [
+  [
+    { speaker: "player", text: "Hocam, Don Kişot: Gerçeğin Peşinde'yi okudum!" },
+    { speaker: "dean", text: "Nasıl buldun? Don Kişot ve Sancho bu kez günümüze geldiler." },
+    { speaker: "player", text: "Kurtuba'daki o gizemli karşılaşma çok etkileyiciydi." },
+    { speaker: "dean", text: "Modern dünyanın vaatleri arasında hakikati arıyorlar." },
+    { speaker: "dean", text: "Ben birkaç esere daha bakayım, sonra görüşürüz!" },
+  ],
+  [
+    { speaker: "player", text: "Hocam, kitaptaki yarı yanmış günlük fikrine bayıldım." },
+    { speaker: "dean", text: "Sancho'nun efendisinden gizli notları bambaşka bir gerçek saklıyor." },
+    { speaker: "player", text: "Sanat, kimlik ve delilik çizgisi çok düşündürdü." },
+    { speaker: "dean", text: "Gerçeğin peşine düşmek biraz Don Kişot cesareti ister." },
+    { speaker: "dean", text: "Eserleri incelemeye devam edeyim, sergiyi gezerken görüşürüz!" },
+  ],
+  [
+    { speaker: "dean", text: "Hoş geldin! Öğrencilerin dikey işleri harika olmuş, değil mi?" },
+    { speaker: "player", text: "Gerçekten çok yaratıcı işler var hocam, tek tek izliyorum." },
+    { speaker: "dean", text: "Yeni medyada hikâye anlatıcılığı bambaşka bir yere gidiyor." },
+    { speaker: "dean", text: "Ben diğer salondaki eserlere de göz atayım, sonra görüşürüz!" },
+  ],
+  [
+    { speaker: "dean", text: "Sergide tekrar karşılaştık, hangi bölümü gezdin?" },
+    { speaker: "player", text: "Az önce mavi ve yeşil salonları dolaştım hocam." },
+    { speaker: "dean", text: "Her köşede farklı bir ritim ve emek var, çok sevindim." },
+    { speaker: "dean", text: "Ben eserleri incelemeye devam edeyim, görüşmek üzere!" },
+  ],
 ]
 
 function drawChatBubble(
@@ -2668,8 +2686,10 @@ export function Gallery({
   })
   const deanChatRef = useRef({
     active: false,
+    convIdx: 0,
     step: 0,
     timer: 0,
+    cooldown: 0,
   })
   const imagesRef = useRef<Record<string, HTMLImageElement>>({})
   const frontAvatarRef = useRef<HTMLImageElement | null>(null)
@@ -3569,37 +3589,51 @@ export function Gallery({
       const prevPos = npcs.map((n) => ({ col: n.col, row: n.row }))
       for (let i = 0; i < npcs.length; i++) {
         const npc = npcs[i]
-        // Side-by-side book conversation when player meets Dean Prof. Dr. Ridvan Senturk (faculty-01)
+        // Side-by-side non-looping conversation when player meets Dean Prof. Dr. Ridvan Senturk (faculty-01)
         if (npc.key === "faculty-01") {
           const dPlayer = Math.hypot(p.col - npc.col, p.row - npc.row)
           const chat = deanChatRef.current
-          if (dPlayer < 2.25) {
+          if (chat.cooldown > 0) chat.cooldown = Math.max(0, chat.cooldown - dt)
+          const conv = DEAN_BOOK_DIALOGUES[chat.convIdx % DEAN_BOOK_DIALOGUES.length]
+          if (dPlayer < 2.25 && (chat.active || chat.cooldown <= 0)) {
             if (!chat.active) {
               chat.active = true
               chat.step = 0
               chat.timer = 0
             } else {
               chat.timer += dt
-              if (chat.timer >= 3.8) {
+              if (chat.timer >= 3.6) {
                 chat.timer = 0
-                chat.step = (chat.step + 1) % DEAN_BOOK_DIALOGUE.length
+                chat.step += 1
+                if (chat.step >= conv.length) {
+                  // Conversation finished naturally — say goodbye, switch to next topic for later, and resume strolling!
+                  chat.active = false
+                  chat.step = 0
+                  chat.convIdx = (chat.convIdx + 1) % DEAN_BOOK_DIALOGUES.length
+                  chat.cooldown = 18
+                  npc.wait = 0.5
+                }
               }
             }
-            // Pause politely and face the player while chatting about Don Kisot: Gercegin Pesinde
-            if (npc.path.length > 0) {
-              npc.path = []
-              activeWalkers = Math.max(0, activeWalkers - 1)
+            if (chat.active) {
+              if (npc.path.length > 0) {
+                npc.path = []
+                activeWalkers = Math.max(0, activeWalkers - 1)
+              }
+              const pdx = p.col - npc.col
+              const pdy = p.row - npc.row
+              const sdx = pdx - pdy
+              const sdy = pdx + pdy
+              npc.facing = sdy >= 0 ? (sdx >= 0 ? "se" : "sw") : sdx >= 0 ? "ne" : "nw"
+              npc.wait = Math.max(npc.wait, 2.0)
+              continue
             }
-            const pdx = p.col - npc.col
-            const pdy = p.row - npc.row
-            const sdx = pdx - pdy
-            const sdy = pdx + pdy
-            npc.facing = sdy >= 0 ? (sdx >= 0 ? "se" : "sw") : sdx >= 0 ? "ne" : "nw"
-            npc.wait = Math.max(npc.wait, 2.5)
-            continue
           } else if (chat.active && dPlayer > 2.65) {
             chat.active = false
             chat.timer = 0
+            chat.step = 0
+            chat.convIdx = (chat.convIdx + 1) % DEAN_BOOK_DIALOGUES.length
+            chat.cooldown = 8
           }
         }
         if (npc.path.length > 0) {
@@ -3992,11 +4026,12 @@ export function Gallery({
         )
       }
 
-      // Draw active Don Kisot book chat bubble above Player or Ridvan Hoca (always above walls & sprites)
+      // Draw active Don Kisot / exhibition chat bubble above Player or Ridvan Hoca (always above walls & sprites)
       if (deanChatRef.current.active) {
         const deanNpc = npcs.find((n) => n.key === "faculty-01")
-        if (deanNpc) {
-          const line = DEAN_BOOK_DIALOGUE[deanChatRef.current.step % DEAN_BOOK_DIALOGUE.length]
+        const conv = DEAN_BOOK_DIALOGUES[deanChatRef.current.convIdx % DEAN_BOOK_DIALOGUES.length]
+        const line = conv[deanChatRef.current.step]
+        if (deanNpc && line) {
           if (line.speaker === "player") {
             drawChatBubble(ctx, pScreen.x, pScreen.y - 68, line.text, false, t)
           } else {
