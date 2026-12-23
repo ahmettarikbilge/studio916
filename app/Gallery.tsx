@@ -1354,41 +1354,101 @@ function drawMailboxWithPigeon(
   px(-1, -27, 2, 1, "#f2cb6e")
   px(-1, -27, 1, 1, "#fff2be")
 
-  // 3. Crisp Pixel-Art Messenger Pigeon perched on the left-top of the dome
-  const lookCycle = time % 4.8
-  const bob = lookCycle < 0.35 || (lookCycle > 2.3 && lookCycle < 2.65) ? 1 : 0
-  const dir = Math.sin(time * 0.45) > -0.25 ? 1 : -1
-  const pOx = bx + 2
-  const pOy = by - 25 * u
+  // 3. Original Animated Messenger Pigeon perched naturally on top of the domed mailbox cap
+  const pX = bx
+  const pY = by - 25 * u
+  const breathe = Math.sin(time * 2.8) * 0.65
+  const lookCycle = time % 4.6
+  const headBob =
+    lookCycle < 0.45
+      ? Math.sin((lookCycle / 0.45) * Math.PI) * 1.8
+      : lookCycle > 2.2 && lookCycle < 2.65
+        ? Math.sin(((lookCycle - 2.2) / 0.45) * Math.PI) * 1.4
+        : 0
+  const lookRight = Math.sin(time * 0.45) > -0.25 ? 1 : -1
+  const ruffleCycle = time % 6.8
+  const wingRuffle = ruffleCycle < 0.5 ? Math.sin(ruffleCycle * 28) * 1.6 : 0
 
-  const ppx = (gx: number, gy: number, gw: number, gh: number, color: string) => {
-    ctx.fillStyle = color
-    const sx = dir === 1 ? pOx + gx * u : pOx - (gx + gw) * u
-    ctx.fillRect(sx, pOy + gy * u, gw * u, gh * u)
-  }
+  // Tiny orange feet gripping the red dome
+  ctx.strokeStyle = "#e08e36"
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  ctx.moveTo(pX - 2, pY + 1)
+  ctx.lineTo(pX - 2, pY - 2)
+  ctx.moveTo(pX + 2, pY + 1)
+  ctx.lineTo(pX + 2, pY - 2)
+  ctx.stroke()
 
-  // Tiny orange feet + parchment scroll on leg
-  ppx(-1, -1, 1, 1, "#e08e36")
-  ppx(1, -1, 1, 1, "#e08e36")
-  ppx(1, -2, 2, 1, "#f7eed6")
+  // Tiny white parchment scroll tied to messenger pigeon's leg
+  ctx.fillStyle = "#f7eed6"
+  ctx.fillRect(pX + 1, pY - 2.5, 4, 2.5)
+  ctx.fillStyle = "#c91c28"
+  ctx.fillRect(pX + 2.5, pY - 2.5, 1, 2.5)
 
   // Tail feathers
-  ppx(-4, -3, 2, 1, OL)
-  ppx(-4, -2, 2, 1, "#525b6a")
+  ctx.fillStyle = "#525b6a"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(pX - 4 * lookRight, pY - 5 + breathe)
+  ctx.lineTo(pX - 11 * lookRight, pY - 3 + breathe)
+  ctx.lineTo(pX - 9 * lookRight, pY - 7 + breathe)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
 
-  // Plump pixel body + lighter chest + wing bar
-  ppx(-3, -5, 6, 4, OL)
-  ppx(-2, -4, 4, 3, "#a5b0bf")
-  ppx(1, -4, 2, 2, "#d8e0ea") // bright chest
-  ppx(-2, -4, 3, 2, "#788394") // folded wing
-  ppx(-1, -3, 2, 1, "#414957") // dark pigeon wing bar
+  // Pigeon plump body
+  ctx.fillStyle = "#a8b2c0"
+  ctx.beginPath()
+  ctx.ellipse(pX, pY - 6 + breathe, 6.2, 4.4, -0.15 * lookRight, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
 
-  // Iridescent teal neck + bobbing head + eye + tiny orange beak
-  ppx(1, -6 + bob, 2, 2, "#4b9178")
-  ppx(1, -8 + bob, 3, 3, OL)
-  ppx(1, -7 + bob, 2, 2, "#bec7d4")
-  ppx(2, -7 + bob, 1, 1, "#11151d") // crisp pixel eye
-  ppx(3, -6 + bob, 1, 1, "#e89a3c") // tiny orange beak
+  // Lighter chest highlight
+  ctx.fillStyle = "#d5dce6"
+  ctx.beginPath()
+  ctx.ellipse(pX + 2 * lookRight, pY - 5.5 + breathe, 3.2, 2.6, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Folded wing with dark pigeon bars + occasional ruffle
+  ctx.fillStyle = "#7e8999"
+  ctx.beginPath()
+  ctx.ellipse(pX - 1 * lookRight, pY - 6.2 + breathe - wingRuffle * 0.6, 4.8, 2.8 + Math.abs(wingRuffle) * 0.4, -0.18 * lookRight, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = "#414957"
+  ctx.lineWidth = 1.1
+  ctx.beginPath()
+  ctx.moveTo(pX - 3.5 * lookRight, pY - 5.5 + breathe - wingRuffle * 0.5)
+  ctx.lineTo(pX + 1 * lookRight, pY - 7.5 + breathe - wingRuffle * 0.5)
+  ctx.stroke()
+
+  // Iridescent green/violet neck sheen
+  const hx = pX + (4.2 + headBob * 0.6) * lookRight
+  const hy = pY - 11.2 + breathe + headBob * 0.4
+  ctx.fillStyle = "#4b9178"
+  ctx.beginPath()
+  ctx.ellipse(pX + 3.2 * lookRight, pY - 8.6 + breathe, 2.6, 2.2, 0, 0, Math.PI * 2)
+  ctx.fill()
+
+  // Head
+  ctx.fillStyle = "#b8c1ce"
+  ctx.strokeStyle = OUTLINE
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.arc(hx, hy, 3.2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+
+  // Eye + tiny orange beak
+  ctx.fillStyle = "#0e121a"
+  ctx.fillRect(hx + 0.8 * lookRight - 0.6, hy - 0.9, 1.4, 1.4)
+  ctx.fillStyle = "#e89a3c"
+  ctx.beginPath()
+  ctx.moveTo(hx + 2.6 * lookRight, hy - 0.6)
+  ctx.lineTo(hx + 5.6 * lookRight, hy + 0.3)
+  ctx.lineTo(hx + 2.6 * lookRight, hy + 1.2)
+  ctx.closePath()
+  ctx.fill()
 
   return { cx: bx, cy: by - 26, rx: 24, ry: 34 }
 }
