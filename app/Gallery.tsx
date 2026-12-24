@@ -2552,7 +2552,7 @@ const NPC_DIALOGUES: Record<string, { speaker: "player" | "npc"; text: string }[
     ],
     [
       { speaker: "player", text: "Zamanın Ustaları'nın AKM galası nasıl geçti hocam?" },
-      { speaker: "npc", text: "Salon çok sıcaktı, Ömer Yıldırım ve Adem Yeşilay'la güzel bir ekip olduk." },
+      { speaker: "npc", text: "Salon çok sıcaktı, seyircinin ilgisi ve ekibimizle harika bir akşam oldu." },
       { speaker: "player", text: "Üçlemenin devamını da merakla bekliyoruz." },
       { speaker: "npc", text: "Yeni hikâyeler yolda, ben şimdilik salonlara bakayım, görüşürüz!" },
     ],
